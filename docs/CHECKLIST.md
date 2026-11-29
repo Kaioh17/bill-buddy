@@ -119,22 +119,35 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 ## Frontend
 
 ### Setup
-- [ ] Choose framework and set up the project (no frontend folder exists yet)
-- [ ] API client with session handling, redirect to login on 401 or timeout (TC-16)
-- [ ] Shared components, one date and currency format everywhere
+- [x] Choose framework and set up the project
+  - React 19, TypeScript, Vite, Tailwind 4, React Router, in `frontend/`.
+- [x] API client with session handling, redirect to login on 401 or timeout (TC-16)
+  - `lib/api.ts` and `lib/auth.tsx`. The login page says when a session expired.
+- [x] Shared components, one date and currency format everywhere
+  - Components in `components/ui.tsx`, formats in `lib/format.ts`. Days are local `YYYY-MM-DD`, money is summed in cents.
 - [x] Label chip component: actual, assumed, unconfirmed, likely, manual (text plus color)
   - `components/LabelChip.tsx`.
+- [x] Mock mode for building screens before their endpoints exist
+  - `VITE_USE_MOCKS=true` in `.env.local` (see `.env.example` and the README). Dev builds only, never in a production bundle.
+  - The sign-in email picks the scenario: `empty...`, `error...`, `slow...`, anything else gets sample data.
 - [ ] Error and warning messages that say what happened and what to do, for example "Sync failed. Your data may be out of date. Try sync now."
+  - Done for loading errors: each dashboard section says what failed and has "Try again".
+  - Sync and stale-data warnings wait for the linked accounts screen.
 
 ### Screens
-- [ ] Register and login
-- [ ] Nav bar with Dashboard, Subscriptions, Payments, reachable from every page
+- [x] Register and login
+- [x] Nav bar with Dashboard, Subscriptions, Payments, reachable from every page
+  - `components/AppShell.tsx`, with an account menu and Log out. On phones the nav moves to its own row.
+  - Payments and Help are still "coming soon" pages.
 - [ ] Link bank account: Plaid Link, cancel message with retry (TC-01, TC-04)
   - Not built. In `npm run dev` only, the empty Subscriptions page has a button that links Plaid's sandbox bank and syncs once.
   - Plaid's sandbox sends one month on the first pull and the rest on the second, so a single sync finds no recurring payments.
 - [ ] Linked accounts list with institution, last sync time, "Sync now", disconnect, reconnect when `needs_reauth`
 - [ ] Privacy info: what is collected, why, how long kept
 - [ ] Dashboard: total monthly spend, active count, upcoming payments, interactive bar chart with period picker, click a bar to list that month, projected yearly spend per category, empty state with $0.00 (TC-15)
+  - Built against mock data (`pages/Dashboard.tsx`, `components/dashboard/`): month picker, total with change vs. last month, active count, next 3 upcoming payments marked estimated, bar chart with 3 / 6 / 12 month picker and manual as a hatched segment, projected yearly spend per category, empty state, loading and error states.
+  - Clicking a bar updates the total under the chart, but does not list that month's payments yet. That needs the Payments page.
+  - Not yet run against the real backend: `GET /dashboard`, `GET /payments/upcoming` and a route returning the signed-in user's name do not exist. Without that route the avatar shows a person icon instead of initials.
 - [x] Subscriptions page: list with labels, warnings, similar-subscription flags, confirm or dismiss LIKELY items, add and edit entry points
   - `pages/Subscriptions.tsx`. "Add subscription" opens the form, and each manual row has an "Edit" link.
 - [x] Assumed list picker from the catalog
@@ -151,6 +164,8 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 
 ### Quality
 - [ ] WCAG 2.1 AA: keyboard-only navigation, visible focus, text alternative for charts, contrast (TC-22)
+  - Dashboard checked: keyboard only, visible focus, skip link, a hidden data table for the chart, axe at 0 violations at 1440, 768, 390 and 320 px.
+  - The other screens have not been checked yet.
 - [ ] Dashboard under 3 s, tables under 2 s (TC-21)
 - [ ] Works on current Chrome, Firefox, Brave, desktop and mobile
 - [ ] Playwright tests for main flows, keyboard nav, and session timeout
