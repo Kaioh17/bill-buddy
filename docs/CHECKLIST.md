@@ -72,10 +72,22 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [x] Each item returns service name, last payment date, amount
 
 ### Manual subscriptions (FR 4)
-- [ ] Validation: name required, amount greater than 0, frequency in WEEKLY/MONTHLY/YEARLY, next date today or later (TC-12)
-- [ ] Add, edit, delete endpoints scoped to the user (TC-11)
-- [ ] Sync never touches manual rows
+- [x] Validation: name required, amount greater than 0, frequency in WEEKLY/MONTHLY/YEARLY, next date today or later (TC-12)
+  - Schema `ManualSubscriptionIn` in `app/schema/subscriptions.py`, messages follow the Design Report pseudocode.
+  - Also rejects more than 2 decimals, NaN or infinity, an amount over 9,999,999.99 and a name over 100 characters.
+  - The date rule needs the clock, so it lives in the service and raises `InvalidFieldError`, which looks like a schema error to the client.
+  - An edit may keep a saved date that has since passed, only a new date is checked.
+  - Otherwise the amount of an old entry could never be fixed without inventing a date.
+  - "Today" is the UTC date, there is no per-user time zone yet (`# ponytail:` in the service).
+- [x] Add, edit, delete endpoints scoped to the user (TC-11)
+  - `POST`, `PUT` and `DELETE` on `/subscriptions/manual`, someone else's, a detected and a missing row are all the same 404.
+  - Only name, amount, frequency and next date are accepted, as FR 4a lists them. There is no category or kind input, so a manual row shows as "Uncategorized".
+  - Reminders are not scheduled or cancelled yet, they wait for the reminders group (the delete cascades to `reminders` in the database).
+- [x] Sync never touches manual rows
+  - Detection only reads and writes `DETECTED` rows, covered by a test with a same-named, long-overdue manual row.
 - [ ] Manual rows carry a "manual" label through to tables and totals
+  - The label is done on `GET /subscriptions`, the create and update responses, and the Subscriptions page.
+  - The payment tables and the totals wait for the reporting group.
 
 ### Reporting (FR 5)
 - [ ] Past payments: last 12 months, confirmed only, sort by date or amount (TC-13)
@@ -96,13 +108,13 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 
 ### Cross-cutting
 - [ ] Pydantic schemas in `app/schema/`
-  - Done for auth, plaid, accounts, subscriptions, catalog, reconciliation and the shared envelope. The rest come with their routes.
+  - Done for auth, plaid, accounts, subscriptions (including manual input), catalog, reconciliation and the shared envelope. The rest come with their routes.
 - [x] Logging of sync failures and errors with user ID, account ID, error
   - Covers imports (`sync_failed`, `import_crashed`), Plaid calls (`plaid_error`) and detection (`detection_ok`, `detection_failed`). Add the same for reminders when they exist.
 - [ ] Background worker and queue for syncs and the yearly job
 - [ ] Daily DB backups with point-in-time recovery, restore tested before launch (infra)
 - [ ] Pytest for every TC that can be automated, Plaid sandbox only, mocked Plaid for load tests
-  - Plaid onboarding, detection and reconciliation are covered (285 tests, FakePlaid, in-memory SQLite). Reporting and reminders are open.
+  - Plaid onboarding, detection, reconciliation and manual subscriptions are covered (327 tests, FakePlaid, in-memory SQLite). Reporting and reminders are open.
 
 ## Frontend
 
@@ -123,14 +135,17 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [ ] Linked accounts list with institution, last sync time, "Sync now", disconnect, reconnect when `needs_reauth`
 - [ ] Privacy info: what is collected, why, how long kept
 - [ ] Dashboard: total monthly spend, active count, upcoming payments, interactive bar chart with period picker, click a bar to list that month, projected yearly spend per category, empty state with $0.00 (TC-15)
-- [ ] Subscriptions page: list with labels, warnings, similar-subscription flags, confirm or dismiss LIKELY items, add and edit entry points
-  - The list, labels, similar flags, and confirm and dismiss are done (`pages/Subscriptions.tsx`).
-  - "Add subscription" opens a placeholder, and there is no edit entry point yet. Both wait for the manual group.
+- [x] Subscriptions page: list with labels, warnings, similar-subscription flags, confirm or dismiss LIKELY items, add and edit entry points
+  - `pages/Subscriptions.tsx`. "Add subscription" opens the form, and each manual row has an "Edit" link.
 - [x] Assumed list picker from the catalog
   - `pages/AssumedList.tsx` at `/subscriptions/assumed`, grouped by service type.
 - [x] Unexpected and unconfirmed report with name, last payment date, amount
   - Shown at the bottom of the Subscriptions page.
-- [ ] Add and edit manual subscription form with inline validation errors, save and cancel (TC-11, TC-12)
+- [x] Add and edit manual subscription form with inline validation errors, save and cancel (TC-11, TC-12)
+  - `pages/ManualSubscription.tsx` at `/subscriptions/new` and `/subscriptions/:id/edit`, rules in `lib/manual.ts` (same messages as the backend, the server stays the authority).
+  - Delete is on the edit screen, behind an inline confirm.
+  - The edit screen finds its row in `GET /subscriptions`, there is no single-item route.
+  - Verified end to end in a browser against the real backend: invalid input, add, edit, delete.
 - [ ] Payments page: Upcoming (30 days, "estimated") and Past tabs, sortable by date and amount (TC-13, TC-14)
 - [ ] Notification preferences: lead times, multiple reminders
 
@@ -145,5 +160,9 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - Analysis says import 12 months, design requests 24 months from Plaid and stores 12.
 That is intentional (24 for yearly detection, 12 stored), but the Analysis wording should match.
 - Notification channel is never named.
+- Manual subscriptions: the Design Report says the next date must be "from today on", which blocks editing an old entry after its date passes.
+  The code lets an edit keep the saved date and checks only a changed one.
+  Nothing says what a manual row's next date does after it passes (roll forward, or stay).
+  Decide this with the upcoming payments and the dashboard.
 - FR 2c in the Design Report says "same category", but the pseudocode groups by `serviceType` ("Music streaming", not "Entertainment").
   The code follows the pseudocode, and the catalog gives each entry both fields.
