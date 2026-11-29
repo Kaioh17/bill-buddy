@@ -8,6 +8,7 @@ import {
   type CatalogEntry,
   type CurrentUser,
   type Dashboard,
+  type ManualInput,
   type Reconciliation,
   type Subscription,
   type UpcomingPayment,
@@ -146,7 +147,9 @@ const CATALOG: [name: string, type: string, category: string][] = [
   ['Planet Fitness', 'Gym', 'Health & fitness'],
 ]
 
-const resolved = new Set<string>() // likely items already confirmed or dismissed
+const resolved = new Set<string>() // likely items already confirmed or dismissed, manual ones deleted
+const added: Subscription[] = [] // manual entries added in this session
+const edited = new Map<string, Partial<Subscription>>() // manual entries changed in this session
 let assumed = new Set(['Netflix', 'Spotify', 'Hulu'])
 
 export async function getSubscriptions(): Promise<Subscription[]> {
@@ -166,7 +169,7 @@ export async function getSubscriptions(): Promise<Subscription[]> {
     on_assumed_list: assumed.has(s.name),
     similar_to: s.name === 'Spotify' ? ['Apple Music'] : [],
   }))
-  if (!subs.length) return []
+  if (!subs.length) return added.filter((s) => !resolved.has(s.id))
   out.push(
     {
       ...out[0],
@@ -191,7 +194,42 @@ export async function getSubscriptions(): Promise<Subscription[]> {
       next_expected_date: addDays(today, 8),
     },
   )
-  return out.filter((s) => !resolved.has(s.id))
+  return [...out, ...added]
+    .filter((s) => !resolved.has(s.id))
+    .map((s) => ({ ...s, ...edited.get(s.id) }))
+}
+
+const manualRow = (id: string, input: ManualInput): Subscription => ({
+  id,
+  label: 'manual',
+  kind: 'SUBSCRIPTION',
+  category: null,
+  service_type: null,
+  last_payment_date: null,
+  likely_reasons: [],
+  on_assumed_list: false,
+  similar_to: [],
+  ...input,
+  amount: Number(input.amount).toFixed(2),
+})
+
+export async function addManualSubscription(input: ManualInput): Promise<Subscription> {
+  await load()
+  const row = manualRow(`mock-manual-${added.length}`, input)
+  added.push(row)
+  return row
+}
+
+export async function editManualSubscription(id: string, input: ManualInput): Promise<Subscription> {
+  await load()
+  const row = manualRow(id, input)
+  edited.set(id, { name: row.name, amount: row.amount, frequency: row.frequency, next_expected_date: row.next_expected_date })
+  return row
+}
+
+export async function deleteManualSubscription(id: string) {
+  await load()
+  resolved.add(id)
 }
 
 export async function confirmSubscription(id: string) {

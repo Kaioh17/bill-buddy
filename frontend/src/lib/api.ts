@@ -264,6 +264,24 @@ export async function dismissSubscription(id: string): Promise<void> {
   await api(`/subscriptions/${id}/dismiss`, { method: 'POST' })
 }
 
+/** What the form sends. The server checks the same rules and stays the authority (TC-12). */
+export type ManualInput = { name: string; amount: string; frequency: Frequency; next_expected_date: string }
+
+export async function addManualSubscription(input: ManualInput): Promise<Subscription> {
+  if (MOCK) return (await mocks()).addManualSubscription(input)
+  return (await api<Envelope<Subscription>>('/subscriptions/manual', { json: input })).data
+}
+
+export async function editManualSubscription(id: string, input: ManualInput): Promise<Subscription> {
+  if (MOCK) return (await mocks()).editManualSubscription(id, input)
+  return (await api<Envelope<Subscription>>(`/subscriptions/manual/${id}`, { method: 'PUT', json: input })).data
+}
+
+export async function deleteManualSubscription(id: string): Promise<void> {
+  if (MOCK) return (await mocks()).deleteManualSubscription(id)
+  await api(`/subscriptions/manual/${id}`, { method: 'DELETE' })
+}
+
 export async function getCatalog(): Promise<CatalogEntry[]> {
   if (MOCK) return (await mocks()).getCatalog()
   return (await api<Envelope<CatalogEntry[]>>('/catalog')).data

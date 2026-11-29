@@ -26,6 +26,7 @@ class AppException(Exception):
     code = "internal_error"
     message = "Something went wrong"
     headers: dict[str, str] | None = None
+    details: list[FieldError] | None = None
 
     def __init__(self, message: str | None = None):
         self.message = message or self.message
@@ -56,6 +57,17 @@ class NotFoundError(AppException):
 
 class ConflictError(AppException):
     status_code, code, message = 409, "conflict", "Conflict"
+
+
+class InvalidFieldError(AppException):
+    """A rule that needs more than the request body, such as "not before today".
+    Looks exactly like a schema validation error to the client."""
+
+    status_code, code, message = 422, "validation_error", "Invalid request"
+
+    def __init__(self, field: str, message: str):
+        super().__init__()
+        self.details = [FieldError(field=field, message=message)]
 
 
 # Auth logic errors
@@ -144,7 +156,13 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "path": request.url.path,
             },
         )
-        return _error(exc.status_code, exc.code, exc.message, headers=exc.headers)
+        return _error(
+            exc.status_code,
+            exc.code,
+            exc.message,
+            details=exc.details,
+            headers=exc.headers,
+        )
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError):

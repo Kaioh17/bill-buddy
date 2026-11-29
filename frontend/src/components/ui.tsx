@@ -1,4 +1,4 @@
-import { ArrowRightIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, CaretDownIcon, EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -10,11 +10,12 @@ import { Link } from 'react-router'
 
 // ---- Button ----
 
-type Variant = 'solid' | 'soft'
+type Variant = 'solid' | 'soft' | 'danger'
 
 const look: Record<Variant, string> = {
   solid: 'bg-secondary-600 text-white hover:bg-secondary-700',
   soft: 'border border-gray-200 bg-primary text-gray-900 hover:bg-gray-100',
+  danger: 'border border-red-200 bg-primary text-red-700 hover:bg-red-50',
 }
 
 function buttonClass(variant: Variant, className = '') {
@@ -105,6 +106,43 @@ export function Field({ label, error, hint, type = 'text', className = '', ...re
             {hint}
           </p>
         )
+      )}
+    </div>
+  )
+}
+
+/** A native select with a visible label and an inline error, sized like Field. */
+export function SelectField({
+  label,
+  error,
+  className = '',
+  children,
+  ...rest
+}: { label: string; error?: string } & ComponentProps<'select'>) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-gray-900">
+        {label}
+      </label>
+      <div className="relative">
+        <select
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          className={`block min-h-11 w-full cursor-pointer appearance-none rounded-lg border border-gray-300 bg-primary pr-10 pl-3.5 text-base text-gray-900 outline-none transition-shadow duration-500 ease-fluid ${
+            error ? 'ring-2 ring-red-600' : 'focus:ring-2 focus:ring-secondary-600'
+          }`}
+          {...rest}
+        >
+          {children}
+        </select>
+        <CaretDownIcon size={14} weight="bold" aria-hidden className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-gray-500" />
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="mt-2 text-sm text-red-600">
+          {error}
+        </p>
       )}
     </div>
   )
