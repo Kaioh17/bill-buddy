@@ -1,8 +1,9 @@
 import { WarningIcon } from '@phosphor-icons/react'
+import { Link } from 'react-router'
 import type { Subscription } from '../../lib/api'
 import { formatDay, money } from '../../lib/format'
 import { FREQUENCY_UNIT } from '../../lib/subscriptions'
-import { Estimated, SectionHeader, Skeleton } from '../dashboard/Section'
+import { Estimated, SectionHeader, Skeleton, textLink } from '../dashboard/Section'
 import LabelChip from '../LabelChip'
 import ServiceIcon from '../ServiceIcon'
 import { Card } from '../ui'
@@ -40,6 +41,11 @@ export default function SubscriptionRows({ items, empty }: { items?: Subscriptio
                     <span className="text-right">
                       <span className="block text-sm font-semibold tabular-nums">{money(s.amount)}</span>
                       <span className="block text-xs text-gray-500">per {FREQUENCY_UNIT[s.frequency]}</span>
+                      {s.label === 'manual' && (
+                        <Link to={`/subscriptions/${s.id}/edit`} aria-label={`Edit ${s.name}`} className={`${textLink} mt-1 text-xs`}>
+                          Edit
+                        </Link>
+                      )}
                     </span>
                   </div>
                   {s.similar_to.length > 0 && (

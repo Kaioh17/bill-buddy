@@ -1,12 +1,15 @@
 """Subscriptions list, confirm and dismiss of LIKELY detections, scoped to the user."""
 
+import logging
 import uuid
 from collections import defaultdict
+from datetime import date
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exception import NotFoundError, NotLikelyError
+from app.core import clock
+from app.core.exception import InvalidFieldError, NotFoundError, NotLikelyError
 from app.models.matched_payments import MatchedPayment
 from app.models.subscriptions import (
     DismissedSubscription,
@@ -14,8 +17,10 @@ from app.models.subscriptions import (
     SubscriptionSource,
     SubscriptionStatus,
 )
-from app.schema.subscriptions import SubscriptionOut
+from app.schema.subscriptions import ManualSubscriptionIn, SubscriptionOut
 from app.services.catalog import assumed_ids
+
+logger = logging.getLogger(__name__)
 
 
 async def list_subscriptions(
@@ -108,3 +113,97 @@ async def dismiss(db: AsyncSession, user_id: uuid.UUID, sub_id: uuid.UUID) -> No
     )
     await db.delete(sub)
     await db.commit()
+
+
+# ---- manual subscriptions (FR 4a). The sync never reads or writes these rows. ----
+
+
+def _check_date(next_date: date) -> None:
+    # ponytail: today is the UTC date, there is no per-user time zone yet. Someone far
+    # behind UTC late in the evening may be told today is already past.
+    if next_date < clock.now().date():
+        raise InvalidFieldError("next_expected_date", "Enter a valid next payment date")
+
+
+def _manual_out(s: Subscription) -> SubscriptionOut:
+    # Only ACTUAL detections are compared or matched, so both are empty here.
+    return SubscriptionOut(
+        **{c: getattr(s, c) for c in _COPIED},
+        label="manual",
+        on_assumed_list=False,
+        similar_to=[],
+    )
+
+
+async def _get_manual(
+    db: AsyncSession, user_id: uuid.UUID, sub_id: uuid.UUID
+) -> Subscription:
+    """Someone else's, a detected one and a missing one are all the same 404."""
+    sub = await db.scalar(
+        select(Subscription).where(
+            Subscription.id == sub_id,
+            Subscription.user_id == user_id,
+            Subscription.source == SubscriptionSource.MANUAL,
+        )
+    )
+    if sub is None:
+        raise NotFoundError("Subscription not found")
+    return sub
+
+
+async def add_manual(
+    db: AsyncSession, user_id: uuid.UUID, data: ManualSubscriptionIn
+) -> SubscriptionOut:
+    _check_date(data.next_expected_date)
+    sub = Subscription(
+        user_id=user_id,
+        source=SubscriptionSource.MANUAL,
+        name=data.name,
+        amount=data.amount,
+        frequency=data.frequency,
+        next_expected_date=data.next_expected_date,
+    )
+    db.add(sub)
+    await db.commit()
+    await db.refresh(sub)  # picks up the server defaults (kind, created_at)
+    logger.info(
+        "manual_subscription_added",
+        extra={"user_id": str(user_id), "subscription_id": str(sub.id)},
+    )
+    return _manual_out(sub)
+
+
+async def edit_manual(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    sub_id: uuid.UUID,
+    data: ManualSubscriptionIn,
+) -> SubscriptionOut:
+    sub = await _get_manual(db, user_id, sub_id)
+    # An unchanged date may have passed since it was saved. Only a new date is checked,
+    # so fixing the amount of an old entry does not force the user to invent a date.
+    if data.next_expected_date != sub.next_expected_date:
+        _check_date(data.next_expected_date)
+    sub.name = data.name
+    sub.amount = data.amount
+    sub.frequency = data.frequency
+    sub.next_expected_date = data.next_expected_date
+    await db.commit()
+    logger.info(
+        "manual_subscription_edited",
+        extra={"user_id": str(user_id), "subscription_id": str(sub.id)},
+    )
+    return _manual_out(sub)
+
+
+async def delete_manual(
+    db: AsyncSession, user_id: uuid.UUID, sub_id: uuid.UUID
+) -> None:
+    sub = await _get_manual(db, user_id, sub_id)
+    # Reminders go with it through the database cascade.
+    await db.delete(sub)
+    await db.commit()
+    logger.info(
+        "manual_subscription_deleted",
+        extra={"user_id": str(user_id), "subscription_id": str(sub_id)},
+    )

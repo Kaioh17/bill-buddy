@@ -7,6 +7,7 @@ import ComingSoon from './pages/ComingSoon'
 import Dashboard from './pages/Dashboard'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
+import ManualSubscription from './pages/ManualSubscription'
 import NotFound from './pages/NotFound'
 import Signup from './pages/Signup'
 import Subscriptions from './pages/Subscriptions'
@@ -19,7 +20,8 @@ export default function App() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="subscriptions" element={<Subscriptions />} />
           <Route path="subscriptions/assumed" element={<AssumedList />} />
-          <Route path="subscriptions/new" element={<ComingSoon title="Manual Subscription" />} />
+          <Route path="subscriptions/new" element={<ManualSubscription />} />
+          <Route path="subscriptions/:id/edit" element={<ManualSubscription />} />
           <Route path="payments" element={<ComingSoon title="Payment Schedule" />} />
           <Route path="help" element={<ComingSoon title="Help" />} />
         </Route>

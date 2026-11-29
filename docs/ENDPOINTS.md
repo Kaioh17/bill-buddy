@@ -7,9 +7,9 @@ Focus is overall functionality: Plaid sandbox onboarding, subscription detection
 ## Summary
 
 About 28 endpoints for the prototype (merchant links are cut, see the bottom).
-17 are built and tested: 4 auth and health, 7 Plaid onboarding, 6 detection.
-11 are still open: 3 manual, 4 reporting, 4 notifications.
-Dropping the month payments route (see Reporting) leaves 10.
+20 are built and tested: 4 auth and health, 7 Plaid onboarding, 6 detection, 3 manual.
+8 are still open: 4 reporting, 4 notifications.
+Dropping the month payments route (see Reporting) leaves 7.
 
 ## Already built (4)
 
@@ -56,16 +56,22 @@ Confirm and dismiss return 204 on purpose, the frontend reloads the list, which 
 Not built: the yearly detection job, because it needs 24 months of history and only 12 are stored.
 `detect_subscriptions` already accepts `YEARLY`, only the job that feeds it is missing.
 
-## Manual subscriptions (3) [open]
+## Manual subscriptions (3) [done]
 
-| Method | Path |
-|---|---|
-| POST | `/subscriptions/manual` |
-| PUT | `/subscriptions/manual/{id}` |
-| DELETE | `/subscriptions/manual/{id}` |
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/subscriptions/manual` | Add one, 201 with the new item |
+| PUT | `/subscriptions/manual/{id}` | Replace name, amount, frequency and next date, 200 with the item |
+| DELETE | `/subscriptions/manual/{id}` | Delete it, 204 |
 
-These could share the `/subscriptions` list endpoint.
-Manual rows would just carry a `manual` label.
+All 3 are built with tests written first.
+They share the `GET /subscriptions` list, where manual rows carry the `manual` label.
+Create and update return the same `SubscriptionOut` shape as the list.
+Body: `name`, `amount` (greater than 0, at most 2 decimals), `frequency` (`WEEKLY`, `MONTHLY`, `YEARLY`), `next_expected_date` (today or later).
+Invalid input is a 422 with `details` naming the field, and nothing is saved.
+Someone else's row, a detected row and a missing row are all a 404 here.
+An edit may keep a saved date that has passed, only a changed date must be today or later.
+Not built: reminders for manual rows, they wait for the notifications group.
 
 ## Reporting (4) [open]
 
