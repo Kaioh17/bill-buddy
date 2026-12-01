@@ -9,16 +9,18 @@ import {
   type CurrentUser,
   type Dashboard,
   type ManualInput,
+  type PastPayment,
   type Reconciliation,
   type Subscription,
   type UpcomingPayment,
 } from './api'
 import { addDays, addMonths, parseDay, sumMoney, toDay } from './format'
+import { monthlyCost } from './subscriptions'
 
 export type MockSubscription = {
   id: string
   name: string
-  category: string
+  category: string | null
   amount: string
   frequency: 'WEEKLY' | 'MONTHLY' | 'YEARLY'
   next: string
@@ -37,8 +39,23 @@ const ROWS: [string, string, string, number, UpcomingPayment['label']][] = [
   ['Notion', 'Productivity', '20.00', 25, 'actual'],
 ]
 
-/** Spend per month, oldest first, ending with the current month. */
-const HISTORY = [185, 180, 195, 200, 205, 195, 190, 225, 235, 210, 255, 245]
+/** Electricity bills 1 to 11 months ago. Last month's is $10 over, so spend is down 3.9% this month. */
+const ELECTRICITY = ['76.04', '58.40', '61.12', '72.85', '88.30', '94.17', '81.66', '63.25', '55.90', '59.48', '64.73']
+/** How many months ago a subscription began, when it is less than a year. */
+const STARTED: Record<string, number> = { Notion: 6, 'Apple TV+': 3 }
+
+/** What a subscription charged in a past month, or null before it began. */
+function pastAmount(s: MockSubscription, monthsAgo: number): string | null {
+  if (monthsAgo > (STARTED[s.name] ?? Infinity)) return null
+  if (monthsAgo === 0) return s.amount
+  if (s.name === 'Electricity') return ELECTRICITY[monthsAgo - 1]
+  if (s.name === 'Netflix' && monthsAgo >= 4) return '13.99' // the price went up
+  return s.amount
+}
+
+const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))
+
+const cost = (s: MockSubscription) => monthlyCost(s.amount, s.frequency)
 
 export const subscriptions = (today: string): MockSubscription[] =>
   ROWS.map(([name, category, amount, inDays, label], i) => ({
@@ -68,38 +85,55 @@ export function upcomingPayments(subs: MockSubscription[], today: string): Upcom
   for (const s of subs) {
     for (let n = 0, date = s.next; date <= end; date = nthPayment(s.next, s.frequency, ++n)) {
       if (date >= today)
-        out.push({ subscription_id: s.id, name: s.name, category: s.category, date, amount: s.amount, label: s.label })
+        out.push({
+          subscription_id: s.id,
+          name: s.name,
+          category: s.category,
+          date,
+          amount: s.amount,
+          frequency: s.frequency,
+          label: s.label,
+        })
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date))
 }
 
-function monthlyCost(s: MockSubscription): number {
-  const amount = Number(s.amount)
-  if (s.frequency === 'WEEKLY') return (amount * 52) / 12
-  return s.frequency === 'YEARLY' ? amount / 12 : amount
+/** Bank payments from the first day of the month a year back until yesterday, newest first. */
+export function pastPayments(subs: MockSubscription[], today: string): PastPayment[] {
+  const start = `${addMonths(today.slice(0, 7), -11)}-01`
+  const out: PastPayment[] = []
+  for (const s of subs) {
+    if (s.label !== 'actual') continue // manual entries are never matched to a bank payment
+    for (let n = -1, date = nthPayment(s.next, s.frequency, n); date >= start; date = nthPayment(s.next, s.frequency, --n)) {
+      const amount = date < today && pastAmount(s, monthIndex(today) - monthIndex(date))
+      if (amount)
+        out.push({ id: `${s.id} ${date}`, subscription_id: s.id, name: s.name, category: s.category, date, amount })
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** Bars add up the past payments, so a month's bar and its payments list agree. */
 export function dashboard(subs: MockSubscription[], from: string, to: string, today: string): Dashboard {
-  const manual = sumMoney(subs.filter((s) => s.label === 'manual').map(monthlyCost))
-  const history = new Map(HISTORY.toReversed().map((total, ago) => [addMonths(today.slice(0, 7), -ago), total]))
+  const manual = sumMoney(subs.filter((s) => s.label === 'manual').map(cost))
+  const bank = new Map<string, number[]>()
+  for (const p of pastPayments(subs, today)) bank.set(p.date.slice(0, 7), [...(bank.get(p.date.slice(0, 7)) ?? []), Number(p.amount)])
+  // Some of this month's payments are still to come, so it is projected from today's prices.
+  bank.set(today.slice(0, 7), subs.filter((s) => s.label === 'actual').map(cost))
 
   const months: Dashboard['months'] = []
   for (let month = from; month <= to; month = addMonths(month, 1)) {
-    const total = subs.length ? (history.get(month) ?? 0) : 0
-    months.push({
-      month,
-      confirmed: Math.max(total - manual, 0).toFixed(2),
-      manual: (total ? manual : 0).toFixed(2),
-    })
+    const confirmed = sumMoney(bank.get(month) ?? [])
+    months.push({ month, confirmed: confirmed.toFixed(2), manual: (confirmed ? manual : 0).toFixed(2) })
   }
 
-  const yearly = new Map<string, number[]>()
-  for (const s of subs) yearly.set(s.category, [...(yearly.get(s.category) ?? []), monthlyCost(s) * 12])
+  const yearly = new Map<string | null, number[]>()
+  for (const s of subs) yearly.set(s.category, [...(yearly.get(s.category) ?? []), cost(s) * 12])
 
   return {
     months,
-    total_monthly_spend: sumMoney(subs.map(monthlyCost)).toFixed(2),
+    total_monthly_spend: sumMoney(subs.map(cost)).toFixed(2),
     yearly_by_category: [...yearly].map(([category, costs]) => ({ category, amount: sumMoney(costs).toFixed(2) })),
     active_count: subs.length,
   }
@@ -129,9 +163,26 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
   return dashboard(subs, from, to, today)
 }
 
+/** Follows the Subscriptions list, so a manual entry added or edited there shows up here too. */
 export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
   const { subs, today } = await load()
-  return upcomingPayments(subs, today)
+  const active = liveSubscriptions(subs, today)
+    .filter((s) => s.label !== 'likely')
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      amount: s.amount,
+      frequency: s.frequency,
+      next: s.next_expected_date,
+      label: s.label === 'manual' ? ('manual' as const) : ('actual' as const),
+    }))
+  return upcomingPayments(active, today)
+}
+
+export async function getPastPayments(): Promise<PastPayment[]> {
+  const { subs, today } = await load()
+  return pastPayments(subs, today)
 }
 
 export const currentUser: CurrentUser = { first_name: 'Jordan', last_name: 'Lee' }
@@ -154,6 +205,11 @@ let assumed = new Set(['Netflix', 'Spotify', 'Hulu'])
 
 export async function getSubscriptions(): Promise<Subscription[]> {
   const { subs, today } = await load()
+  return liveSubscriptions(subs, today)
+}
+
+/** The sample list with this session's confirms, dismissals and manual changes applied. */
+function liveSubscriptions(subs: MockSubscription[], today: string): Subscription[] {
   const out: Subscription[] = subs.map((s) => ({
     id: s.id,
     name: s.name,

@@ -5,9 +5,10 @@ import { formatMonth, money } from '../../lib/format'
 import { Card } from '../ui'
 import { Skeleton, textLink } from './Section'
 
-type StatProps = { label: string; icon: ReactNode; value?: string; caption: string; aside: ReactNode }
+type StatProps = { label: string; icon: ReactNode; value?: string; caption: string; aside?: ReactNode }
 
-function Stat({ label, icon, value, caption, aside }: StatProps) {
+/** A headline figure. Leave `value` undefined while it loads. */
+export function Stat({ label, icon, value, caption, aside }: StatProps) {
   return (
     <Card>
       <div className="flex items-start justify-between gap-4">

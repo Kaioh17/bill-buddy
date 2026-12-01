@@ -74,7 +74,7 @@ export default function Dashboard() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,49fr)_minmax(0,79fr)]">
         <UpcomingPayments today={today} />
-        <SpendingChart months={months} endMonth={month} error={error} onRetry={retry} />
+        <SpendingChart months={months} endMonth={month} currentMonth={currentMonth} error={error} onRetry={retry} />
       </div>
 
       <div className="mt-6">

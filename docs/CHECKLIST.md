@@ -138,18 +138,19 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [x] Register and login
 - [x] Nav bar with Dashboard, Subscriptions, Payments, reachable from every page
   - `components/AppShell.tsx`, with an account menu and Log out. On phones the nav moves to its own row.
-  - Payments and Help are still "coming soon" pages.
+  - Help is still a "coming soon" page.
 - [ ] Link bank account: Plaid Link, cancel message with retry (TC-01, TC-04)
   - Not built. In `npm run dev` only, the empty Subscriptions page has a button that links Plaid's sandbox bank and syncs once.
   - Plaid's sandbox sends one month on the first pull and the rest on the second, so a single sync finds no recurring payments.
 - [ ] Linked accounts list with institution, last sync time, "Sync now", disconnect, reconnect when `needs_reauth`
 - [ ] Privacy info: what is collected, why, how long kept
-- [ ] Dashboard: total monthly spend, active count, upcoming payments, interactive bar chart with period picker, click a bar to list that month, projected yearly spend per category, empty state with $0.00 (TC-15)
-  - Built against mock data (`pages/Dashboard.tsx`, `components/dashboard/`): month picker, total with change vs. last month, active count, next 3 upcoming payments marked estimated, bar chart with 3 / 6 / 12 month picker and manual as a hatched segment, projected yearly spend per category, empty state, loading and error states.
-  - Clicking a bar updates the total under the chart, but does not list that month's payments yet. That needs the Payments page.
-  - Not yet run against the real backend: `GET /dashboard`, `GET /payments/upcoming` and a route returning the signed-in user's name do not exist. Without that route the avatar shows a person icon instead of initials.
+- [x] Dashboard: total monthly spend, active count, upcoming payments, interactive bar chart with period picker, click a bar to list that month, projected yearly spend per category, empty state with $0.00 (TC-15)
+  - `pages/Dashboard.tsx`, `components/dashboard/`: month picker, total with change vs. last month, active count, next 3 upcoming payments marked estimated, bar chart with 3 / 6 / 12 month picker and manual as a hatched segment, projected yearly spend per category, empty state, loading and error states.
+  - Clicking a past month's bar shows "See October bank payments", which opens Payments > Past for that month. The bar includes manual entries, the list does not (they have no bank record).
+  - Built and tested on mock data only: `GET /dashboard`, `GET /payments/upcoming` and a route returning the signed-in user's name do not exist. Without that route the avatar shows a person icon instead of initials.
 - [x] Subscriptions page: list with labels, warnings, similar-subscription flags, confirm or dismiss LIKELY items, add and edit entry points
   - `pages/Subscriptions.tsx`. "Add subscription" opens the form, and each manual row has an "Edit" link.
+  - Bank rows say "From your bank" where Edit sits, since only manual entries can be edited (FR 4a). The list ends with a monthly total.
 - [x] Assumed list picker from the catalog
   - `pages/AssumedList.tsx` at `/subscriptions/assumed`, grouped by service type.
 - [x] Unexpected and unconfirmed report with name, last payment date, amount
@@ -159,13 +160,18 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
   - Delete is on the edit screen, behind an inline confirm.
   - The edit screen finds its row in `GET /subscriptions`, there is no single-item route.
   - Verified end to end in a browser against the real backend: invalid input, add, edit, delete.
-- [ ] Payments page: Upcoming (30 days, "estimated") and Past tabs, sortable by date and amount (TC-13, TC-14)
+- [x] Payments page: Upcoming (30 days, "estimated") and Past tabs, sortable by date and amount (TC-13, TC-14)
+  - `pages/Payments.tsx`, `components/payments/`, sorting in `lib/payments.ts`: next 3 total, next payment due, the 30-day window, then the two tabs.
+  - Upcoming lists manual entries with the Manual label. Past lists confirmed bank payments only, as the Design Report's `getPastPayments` says.
+  - Past sorts in the browser by date or amount, both directions, and filters by month. The tab and month are in the URL (`/payments?tab=past&month=2026-10`).
+  - Built and tested on mock data only: `GET /payments/upcoming` and `GET /payments/past` do not exist yet.
 - [ ] Notification preferences: lead times, multiple reminders
 
 ### Quality
 - [ ] WCAG 2.1 AA: keyboard-only navigation, visible focus, text alternative for charts, contrast (TC-22)
   - Dashboard checked: keyboard only, visible focus, skip link, a hidden data table for the chart, axe at 0 violations at 1440, 768, 390 and 320 px.
-  - The other screens have not been checked yet.
+  - Payments (both tabs, arrow keys between tabs, `aria-sort` on sortable columns) and Subscriptions: axe at 0 violations at the same widths.
+  - Assumed list and the manual subscription form have not been checked yet.
 - [ ] Dashboard under 3 s, tables under 2 s (TC-21)
 - [ ] Works on current Chrome, Firefox, Brave, desktop and mobile
 - [ ] Playwright tests for main flows, keyboard nav, and session timeout

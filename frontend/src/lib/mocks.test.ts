@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, sumMoney } from './format'
-import { dashboard, subscriptions, upcomingPayments, type MockSubscription } from './mocks'
+import { dashboard, pastPayments, subscriptions, upcomingPayments, type MockSubscription } from './mocks'
 
 const TODAY = '2026-10-30'
 const subs = subscriptions(TODAY)
@@ -21,7 +21,16 @@ describe('sample dashboard', () => {
   it('matches the mockup', () => {
     expect(data.total_monthly_spend).toBe('245.00')
     expect(data.active_count).toBe(8)
-    expect(data.months.map((m) => sumMoney([m.confirmed, m.manual]))).toEqual([190, 225, 235, 210, 255, 245])
+    // $255 last month and $245 now is the mockup's -3.9%.
+    expect(data.months.map((m) => sumMoney([m.confirmed, m.manual]))).toEqual([257.27, 241.82, 240.08, 237.36, 255, 245])
+  })
+
+  it('draws each past month from its bank payments, so the bar and the list agree', () => {
+    const past = pastPayments(subs, TODAY)
+    for (const m of data.months.slice(0, -1)) {
+      expect(Number(m.confirmed)).toBe(sumMoney(past.filter((p) => p.date.startsWith(m.month)).map((p) => p.amount)))
+      expect(m.manual).toBe('30.00')
+    }
   })
 
   it('projects twelve months per category', () => {
@@ -54,5 +63,24 @@ describe('sample upcoming payments', () => {
     expect(upcomingPayments([sub('w', TODAY, 'WEEKLY')], TODAY)).toHaveLength(5)
     const dates = upcomingPayments([sub('m', '2027-01-31')], '2027-01-31').map((p) => p.date)
     expect(dates).toEqual(['2027-01-31', '2027-02-28'])
+  })
+})
+
+describe('sample past payments', () => {
+  const past = pastPayments(subs, TODAY)
+
+  it('covers a year of bank payments up to yesterday, newest first', () => {
+    expect(past[0].date < TODAY).toBe(true)
+    expect(past.at(-1)!.date >= '2025-11-01').toBe(true)
+    expect(past.map((p) => p.date)).toEqual(past.map((p) => p.date).toSorted().reverse())
+  })
+
+  it('never lists a manual entry (FR 4c: only matched bank payments)', () => {
+    expect(past.some((p) => p.name === 'Gym')).toBe(false)
+  })
+
+  it('has amounts that differ, so sorting by amount is visible (TC-13)', () => {
+    expect(new Set(past.filter((p) => p.name === 'Electricity').map((p) => p.amount)).size).toBeGreaterThan(5)
+    expect(past.filter((p) => p.name === 'Notion')).toHaveLength(7)
   })
 })

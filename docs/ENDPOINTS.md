@@ -84,6 +84,9 @@ Not built: reminders for manual rows, they wait for the notifications group.
 
 The last one could be dropped, since `/payments/past?month=` covers it.
 That brings this group to 3.
+The frontend Payments page is built against mock data and expects these shapes (`lib/api.ts`):
+upcoming rows carry `frequency` as well as `subscription_id`, `name`, `category`, `date`, `amount` and `label`, and past rows are `id`, `subscription_id`, `name`, `category`, `date`, `amount`.
+It sorts and filters past payments itself, so `/payments/past` only needs to return the last 12 months.
 
 ## In-app notifications, built last (4) [open]
 

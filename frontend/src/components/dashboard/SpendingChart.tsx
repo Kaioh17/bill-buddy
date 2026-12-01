@@ -1,9 +1,11 @@
+import { ArrowRightIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { formatMonth, money, moneyRounded } from '../../lib/format'
 import { axisTicks, monthsEnding, type MonthSpend } from '../../lib/spending'
 import Select from '../Select'
 import { ButtonLink, Card } from '../ui'
-import { LoadError, SectionHeader, Skeleton } from './Section'
+import { LoadError, SectionHeader, Skeleton, textLink } from './Section'
 
 const RANGES = [3, 6, 12]
 
@@ -17,9 +19,9 @@ const hatch = {
   off: 'bg-[repeating-linear-gradient(45deg,var(--color-secondary-200)_0_3px,var(--color-secondary-50)_3px_6px)]',
 }
 
-type Props = { months?: MonthSpend[]; endMonth: string; error?: string; onRetry: () => void }
+type Props = { months?: MonthSpend[]; endMonth: string; currentMonth: string; error?: string; onRetry: () => void }
 
-export default function SpendingChart({ months, endMonth, error, onRetry }: Props) {
+export default function SpendingChart({ months, endMonth, currentMonth, error, onRetry }: Props) {
   const [range, setRange] = useState(6)
   const shown = months && monthsEnding(months, endMonth, range)
   const isEmpty = shown?.every((m) => m.total === 0)
@@ -59,13 +61,13 @@ export default function SpendingChart({ months, endMonth, error, onRetry }: Prop
         </div>
       ) : (
         // Remounting on a new end month puts the selection back on that month's bar.
-        <Plot key={endMonth} months={shown} endMonth={endMonth} />
+        <Plot key={endMonth} months={shown} endMonth={endMonth} currentMonth={currentMonth} />
       )}
     </Card>
   )
 }
 
-function Plot({ months, endMonth }: { months: MonthSpend[]; endMonth: string }) {
+function Plot({ months, endMonth, currentMonth }: { months: MonthSpend[]; endMonth: string; currentMonth: string }) {
   const [picked, setPicked] = useState(endMonth)
   const [hovered, setHovered] = useState<string>()
 
@@ -152,11 +154,19 @@ function Plot({ months, endMonth }: { months: MonthSpend[]; endMonth: string }) 
       </div>
 
       <div className="mt-auto flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-6 text-xs">
-        <p aria-live="polite" className="flex items-center gap-2">
-          <span aria-hidden className="size-2 rounded-xs bg-secondary-600" />
-          <span className="text-gray-500">{formatMonth(selected.month)}</span>
-          <span className="font-medium">{money(selected.total)}</span>
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p aria-live="polite" className="flex items-center gap-2">
+            <span aria-hidden className="size-2 rounded-xs bg-secondary-600" />
+            <span className="text-gray-500">{formatMonth(selected.month)}</span>
+            <span className="font-medium">{money(selected.total)}</span>
+          </p>
+          {/* This month is still running, so it has no full list of payments yet. */}
+          {selected.month < currentMonth && selected.confirmed > 0 && (
+            <Link to={`/payments?tab=past&month=${selected.month}`} className={`${textLink} text-xs`}>
+              See {formatMonth(selected.month, 'long')} bank payments <ArrowRightIcon size={12} aria-hidden />
+            </Link>
+          )}
+        </div>
         {hasManual && (
           <ul aria-label="Legend" className="flex gap-4 text-gray-500">
             <li className="flex items-center gap-1.5">
