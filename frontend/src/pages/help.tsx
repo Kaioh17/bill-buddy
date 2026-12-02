@@ -2,6 +2,14 @@ import { useState } from 'react'
 import PageHeader from '../components/PageHeader'
 import { ButtonLink, Card } from '../components/ui'
 
+const categories = [
+  'All',
+  'Getting started',
+  'Subscriptions',
+  'Payments',
+  'Privacy & security',
+]
+
 const faqs = [
   {
     category: 'Getting started',
@@ -49,12 +57,24 @@ const faqs = [
 
 export default function Help() {
   const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('All')
 
-  const filteredFaqs = faqs.filter((faq) =>
-    `${faq.category} ${faq.question} ${faq.answer}`
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  )
+  const filteredFaqs = faqs.filter((faq) => {
+    const matchesSearch =
+      `${faq.category} ${faq.question} ${faq.answer}`
+        .toLowerCase()
+        .includes(search.trim().toLowerCase())
+
+    const matchesCategory =
+      category === 'All' || faq.category === category
+
+    return matchesSearch && matchesCategory
+  })
+
+  function resetFilters() {
+    setSearch('')
+    setCategory('All')
+  }
 
   return (
     <div className="page">
@@ -73,14 +93,26 @@ export default function Help() {
           How can we help you?
         </label>
 
-        <input
-          id="faq-search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search frequently asked questions..."
-          className="mt-3 w-full rounded-lg border border-gray-300 bg-white px-4 py-3"
-        />
+        <div className="mt-3 flex flex-wrap items-center gap-3 sm:flex-nowrap">
+          <input
+            id="faq-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search frequently asked questions..."
+            className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-4 py-3"
+          />
+
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="rounded-lg border border-gray-300 px-4 py-3 text-sm font-medium hover:bg-gray-100"
+            >
+              Clear search
+            </button>
+          )}
+        </div>
       </Card>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -120,6 +152,38 @@ export default function Help() {
           Frequently asked questions
         </h2>
 
+        <div
+          className="mb-4 flex flex-wrap gap-2"
+          role="group"
+          aria-label="FAQ categories"
+        >
+          {categories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={category === item}
+              onClick={() => setCategory(item)}
+              className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                category === item
+                  ? 'border-teal-700 bg-teal-700 text-white'
+                  : 'border-gray-300 bg-white hover:bg-gray-100'
+              }`}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+
+        <p
+          role="status"
+          className="mb-4 text-sm text-gray-500"
+        >
+          {filteredFaqs.length}{' '}
+          {filteredFaqs.length === 1
+            ? 'question'
+            : 'questions'} found
+        </p>
+
         <div className="grid gap-3">
           {filteredFaqs.map((faq) => (
             <Card key={faq.question}>
@@ -128,18 +192,38 @@ export default function Help() {
                   {faq.question}
                 </summary>
 
-                <p className="mt-3 text-sm text-gray-500">
-                  {faq.answer}
-                </p>
+                <div className="mt-3">
+                  <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
+                    {faq.category}
+                  </span>
+
+                  <p className="mt-3 text-sm text-gray-500">
+                    {faq.answer}
+                  </p>
+                </div>
               </details>
             </Card>
           ))}
 
           {filteredFaqs.length === 0 && (
             <Card>
-              <p role="status" className="text-gray-500">
-                No matching questions. Try another search.
-              </p>
+              <div className="py-4 text-center">
+                <h3 className="font-semibold">
+                  No matching questions
+                </h3>
+
+                <p className="mt-2 text-sm text-gray-500">
+                  Try a different search or select another category.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+                >
+                  Reset filters
+                </button>
+              </div>
             </Card>
           )}
         </div>
