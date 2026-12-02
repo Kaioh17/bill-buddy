@@ -12,6 +12,7 @@ import NotFound from './pages/NotFound'
 import Payments from './pages/Payments'
 import Signup from './pages/Signup'
 import Subscriptions from './pages/Subscriptions'
+import Privacy from './pages/Privacy'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="subscriptions/:id/edit" element={<ManualSubscription />} />
           <Route path="payments" element={<Payments />} />
           <Route path="help" element={<Help />} />
+          <Route path="privacy" element={<Privacy />} />
         </Route>
       </Route>
       <Route element={<Shell />}>
