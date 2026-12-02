@@ -9,6 +9,7 @@ import Landing from './pages/Landing'
 import Login from './pages/Login'
 import ManualSubscription from './pages/ManualSubscription'
 import NotFound from './pages/NotFound'
+import Payments from './pages/Payments'
 import Signup from './pages/Signup'
 import Subscriptions from './pages/Subscriptions'
 
@@ -22,7 +23,7 @@ export default function App() {
           <Route path="subscriptions/assumed" element={<AssumedList />} />
           <Route path="subscriptions/new" element={<ManualSubscription />} />
           <Route path="subscriptions/:id/edit" element={<ManualSubscription />} />
-          <Route path="payments" element={<ComingSoon title="Payment Schedule" />} />
+          <Route path="payments" element={<Payments />} />
           <Route path="help" element={<ComingSoon title="Help" />} />
         </Route>
       </Route>

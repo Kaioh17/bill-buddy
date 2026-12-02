@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { formatMonth, money, moneyRounded } from '../../lib/format'
 import { axisTicks, monthsEnding, type MonthSpend } from '../../lib/spending'
 import Select from '../Select'
 import { ButtonLink, Card } from '../ui'
-import { LoadError, SectionHeader, Skeleton } from './Section'
+import { LoadError, SectionHeader, Skeleton, textLink } from './Section'
 
 const RANGES = [3, 6, 12]
 
@@ -157,6 +158,11 @@ function Plot({ months, endMonth }: { months: MonthSpend[]; endMonth: string }) 
           <span className="text-gray-500">{formatMonth(selected.month)}</span>
           <span className="font-medium">{money(selected.total)}</span>
         </p>
+        {selected.confirmed > 0 && (
+          <Link to={`/payments?tab=past&month=${selected.month}`} className={`${textLink} text-xs`}>
+            View {formatMonth(selected.month, 'long')} payments
+          </Link>
+        )}
         {hasManual && (
           <ul aria-label="Legend" className="flex gap-4 text-gray-500">
             <li className="flex items-center gap-1.5">

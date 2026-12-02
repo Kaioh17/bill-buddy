@@ -5,7 +5,7 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
@@ -21,6 +21,23 @@ from app.schema.subscriptions import ManualSubscriptionIn, SubscriptionOut
 from app.services.catalog import assumed_ids
 
 logger = logging.getLogger(__name__)
+
+
+async def active_recurring(db: AsyncSession, user_id: uuid.UUID) -> list[Subscription]:
+    """What counts in totals and upcoming payments: active ACTUAL and manual items.
+    LIKELY ones are left out until the user confirms them."""
+    return list(
+        await db.scalars(
+            select(Subscription).where(
+                Subscription.user_id == user_id,
+                Subscription.is_active.is_(True),
+                or_(
+                    Subscription.source == SubscriptionSource.MANUAL,
+                    Subscription.status == SubscriptionStatus.ACTUAL,
+                ),
+            )
+        )
+    )
 
 
 async def list_subscriptions(

@@ -21,7 +21,9 @@ from app.routers import (
     assumed,
     auth,
     catalog,
+    dashboard,
     health,
+    payments,
     plaid,
     reconciliation,
 )
@@ -42,6 +44,8 @@ def create_app() -> FastAPI:
     app.include_router(catalog.router)
     app.include_router(assumed.router)
     app.include_router(reconciliation.router)
+    app.include_router(dashboard.router)
+    app.include_router(payments.router)
 
     # Rate limiting on login and signup is intentionally not here yet.
     # It is out of scope for the school project, add it before any real deployment.

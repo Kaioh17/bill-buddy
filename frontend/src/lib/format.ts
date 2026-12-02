@@ -44,6 +44,9 @@ export const daysBetween = (a: string, b: string) =>
 
 const shortDay = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric' })
 export const formatDay = (day: string) => shortDay.format(parseDay(day))
+const fullDay = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric' })
+/** With the year, for lists that reach back into last year. */
+export const formatDate = (day: string) => fullDay.format(parseDay(day))
 
 export function relativeDay(day: string, today: string): string {
   const n = daysBetween(today, day)

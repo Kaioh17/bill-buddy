@@ -196,8 +196,14 @@ export type UpcomingPayment = {
 
 export type CurrentUser = { first_name: string; last_name: string }
 
-// TODO(backend): /dashboard and /payments/upcoming are planned in docs/ENDPOINTS.md but not
-// built yet. These shapes follow the Design Report (FR 5), check them once the routes exist.
+export type PastPayment = {
+  transaction_id: string
+  subscription_id: string
+  name: string
+  category: string | null
+  date: string
+  amount: string
+}
 
 /** Months are `YYYY-MM`, both ends included. */
 export async function getDashboard(from: string, to: string): Promise<Dashboard> {
@@ -209,6 +215,12 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
 export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
   if (MOCK) return (await mocks()).getUpcomingPayments()
   return (await api<Envelope<UpcomingPayment[]>>('/payments/upcoming')).data
+}
+
+/** Confirmed bank payments of the last 12 months, or of one `YYYY-MM`, newest first. */
+export async function getPastPayments(month?: string): Promise<PastPayment[]> {
+  if (MOCK) return (await mocks()).getPastPayments(month)
+  return (await api<Envelope<PastPayment[]>>(`/payments/past${month ? `?month=${month}` : ''}`)).data
 }
 
 /** TODO(backend): no route returns the signed-in user's name yet, so this is null for now. */
