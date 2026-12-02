@@ -9,6 +9,7 @@ import {
   type CurrentUser,
   type Dashboard,
   type ManualInput,
+  type PastPayment,
   type Reconciliation,
   type Subscription,
   type UpcomingPayment,
@@ -74,6 +75,19 @@ export function upcomingPayments(subs: MockSubscription[], today: string): Upcom
   return out.sort((a, b) => a.date.localeCompare(b.date))
 }
 
+/** Bank payments of the year before today, newest first. Manual entries have none. */
+export function pastPayments(subs: MockSubscription[], today: string, month?: string): PastPayment[] {
+  const start = addDays(today, -365)
+  const out: PastPayment[] = []
+  for (const s of subs.filter((x) => x.label !== 'manual')) {
+    for (let n = -1, date = nthPayment(s.next, s.frequency, n); date >= start; date = nthPayment(s.next, s.frequency, --n)) {
+      if (date < today && (!month || date.startsWith(month)))
+        out.push({ transaction_id: `${s.id}:${date}`, subscription_id: s.id, name: s.name, category: s.category, date, amount: s.amount })
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
+}
+
 function monthlyCost(s: MockSubscription): number {
   const amount = Number(s.amount)
   if (s.frequency === 'WEEKLY') return (amount * 52) / 12
@@ -132,6 +146,11 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
 export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
   const { subs, today } = await load()
   return upcomingPayments(subs, today)
+}
+
+export async function getPastPayments(month?: string): Promise<PastPayment[]> {
+  const { subs, today } = await load()
+  return pastPayments(subs, today, month)
 }
 
 export const currentUser: CurrentUser = { first_name: 'Jordan', last_name: 'Lee' }

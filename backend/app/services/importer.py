@@ -143,7 +143,7 @@ async def _fetch(plaid: PlaidClient, token: str, cursor: str | None):
 async def _apply(
     db: AsyncSession, account, added, modified, removed, now
 ) -> ImportResult:
-    cutoff = _twelve_months_ago(now.date())
+    cutoff = twelve_months_ago(now.date())
     result = ImportResult()
 
     def eligible(t: dict) -> bool:
@@ -208,7 +208,7 @@ def _columns(t: dict) -> dict:
     }
 
 
-def _twelve_months_ago(today: date) -> date:
+def twelve_months_ago(today: date) -> date:
     try:
         return today.replace(year=today.year - 1)
     except ValueError:  # 29 Feb

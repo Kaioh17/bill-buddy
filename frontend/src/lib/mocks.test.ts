@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, sumMoney } from './format'
-import { dashboard, subscriptions, upcomingPayments, type MockSubscription } from './mocks'
+import { dashboard, pastPayments, subscriptions, upcomingPayments, type MockSubscription } from './mocks'
 
 const TODAY = '2026-10-30'
 const subs = subscriptions(TODAY)
@@ -54,5 +54,15 @@ describe('sample upcoming payments', () => {
     expect(upcomingPayments([sub('w', TODAY, 'WEEKLY')], TODAY)).toHaveLength(5)
     const dates = upcomingPayments([sub('m', '2027-01-31')], '2027-01-31').map((p) => p.date)
     expect(dates).toEqual(['2027-01-31', '2027-02-28'])
+  })
+})
+
+describe('sample past payments', () => {
+  it('lists bank payments newest first, never manual ones, and filters by month', () => {
+    const all = pastPayments(subs, TODAY)
+    expect(all.map((p) => p.date)).toEqual(all.map((p) => p.date).toSorted().reverse())
+    expect(all.some((p) => p.name === 'Gym')).toBe(false)
+    expect(pastPayments(subs, TODAY, '2026-09').every((p) => p.date.startsWith('2026-09'))).toBe(true)
+    expect(pastPayments(subs, TODAY, '2026-09')).toHaveLength(7)
   })
 })
