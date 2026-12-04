@@ -1,3 +1,6 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -5,6 +8,8 @@ from app.auth.session import SESSION_HEADER
 from app.core.config import get_settings
 from app.core.exception import register_exception_handlers
 from app.core.logging import log_requests, setup_logging
+from app.core.plaid import get_plaid
+from app.core.scheduler import run_periodic, sync_due_accounts
 from app.models import (  # noqa: F401  (registers tables on Base.metadata)
     assumed_entries,
     catalog_entries,
@@ -28,13 +33,34 @@ from app.routers import (
     reconciliation,
 )
 from app.routers import subscriptions as subscriptions_router
+from db.database import SessionLocal
+
+SYNC_CHECK_INTERVAL = 15 * 60
 
 
-def create_app() -> FastAPI:
+def create_app(*, enable_scheduler: bool = True) -> FastAPI:
     settings = get_settings()
     setup_logging(settings.app_env, settings.effective_log_level)
 
-    app = FastAPI(title="Bill Buddy API")
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if not enable_scheduler:
+            yield
+            return
+
+        async def sync_job():
+            await sync_due_accounts(SessionLocal, get_plaid())
+
+        task = asyncio.create_task(run_periodic(sync_job, SYNC_CHECK_INTERVAL))
+
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    app = FastAPI(title="Bill Buddy API", lifespan=lifespan)
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)

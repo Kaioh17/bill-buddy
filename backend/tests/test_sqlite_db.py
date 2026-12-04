@@ -24,7 +24,7 @@ async def sqlite_client():
         await conn.run_sync(Base.metadata.create_all)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
 
-    app = create_app()
+    app = create_app(enable_scheduler=False)
 
     async def override():
         async with sessions() as session:
