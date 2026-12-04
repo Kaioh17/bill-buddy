@@ -34,7 +34,9 @@ Focus is overall functionality: Plaid sandbox onboarding, subscription detection
 All 7 are built with tests written first.
 `/plaid/sandbox-link` was added so the flow can be tested from Swagger or postman without the frontend.
 The sandbox test user is set in `SANDBOX_USER` in `app/core/plaid.py`.
-Not built yet: the reconnect flow for `needs_reauth` (Plaid update mode), the 15 minute scheduler, and the user notice when retries run out.
+The 15-minute sync scheduler is implemented using an asyncio loop in the FastAPI app lifespan.
+
+Not built yet: the reconnect flow for `needs_reauth` (Plaid update mode) and the user notice when retries run out.
 
 ## Subscription detection and the assumed list (6) [done]
 
@@ -101,12 +103,12 @@ The Payments page fetches the last 12 months once and sorts and filters them in 
 
 
 ## we will need
-- A scheduler for the 15-minute sync pickup and the reminder check.
-  Use APScheduler or a plain asyncio loop in the app lifespan, not a worker and queue.
 - The yearly detection job, which is internal.
 - Reminder generation, which writes rows into the notifications table.
 
 ## Suggested cuts since this is a prototype
+- The yearly detection job, which is internal (Defer to Future Implementation)
+- Reminder Generation, which writes rows into the notifications table. (Defer to Future Implementation).
 
 - **Merchant links [cut]:** `POST /merchant-links` is not built, it is an edge case.
   Alias matching plus a Plaid entity ID is enough to demo detection.

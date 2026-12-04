@@ -40,7 +40,11 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [ ] Do not retry permanent errors (expired login): set `needs_reauth`, ask user to reconnect
   - `needs_reauth` is set and sync is refused. The reconnect flow (Plaid update mode) is not built yet.
 - [x] Per-account lock so two imports never run at once
-- [ ] Scheduled sync: cron every 15 min picks accounts where `next_sync` has passed (FR 1c)
+- [x] Scheduled sync: asyncio scheduler checks every 15 minutes for active accounts where `next_sync` is due (FR 1c).
+  - Automatically starts and stops with the FastAPI application.
+  - Reuses the existing importer, retry logic, and synchronization locks.
+  - Revalidates account eligibility before importing.
+  - Tested with 14 automated scheduler tests.
 - [x] "Sync now" endpoint, returns last sync time (TC-03)
 - [x] Webhook endpoint that triggers an import
 - [x] Disconnect account: revoke token, delete that account's transactions on request (NFR 2)
@@ -114,10 +118,13 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
   - Done for auth, plaid, accounts, subscriptions (including manual input), catalog, reconciliation and the shared envelope. The rest come with their routes.
 - [x] Logging of sync failures and errors with user ID, account ID, error
   - Covers imports (`sync_failed`, `import_crashed`), Plaid calls (`plaid_error`) and detection (`detection_ok`, `detection_failed`). Add the same for reminders when they exist.
-- [ ] Background worker and queue for syncs and the yearly job
+- [x] In-process background scheduler for account synchronization using asyncio.
+  - Single-worker prototype implementation.
+  - Interrupted imports rely on the existing lock expiration mechanism.
+  - Yearly detection and reminder generation are deferred to future implementations/more time.
 - [ ] Daily DB backups with point-in-time recovery, restore tested before launch (infra)
 - [ ] Pytest for every TC that can be automated, Plaid sandbox only, mocked Plaid for load tests
-  - Plaid onboarding, detection, reconciliation, manual subscriptions and reporting are covered (359 tests, FakePlaid, in-memory SQLite). Reminders are open.
+  - Plaid onboarding, detection, reconciliation, manual subscriptions, reporting and synchronization are covered (373 tests, FakePlaid, in-memory SQLite).
 
 ## Frontend
 
