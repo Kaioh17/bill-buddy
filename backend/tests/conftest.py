@@ -104,7 +104,7 @@ def fake_db():
 
 @pytest.fixture
 def app(fake_db):
-    app = create_app()
+    app = create_app(enable_scheduler=False)
 
     async def override():
         yield fake_db
@@ -355,7 +355,7 @@ def fetch(sessions):
 @pytest.fixture
 async def api(sessions, fake_plaid):
     """Async HTTP client on the real app, with the SQLite DB and FakePlaid wired in."""
-    app = create_app()
+    app = create_app(enable_scheduler=False)
 
     async def db_override():
         async with sessions() as s:
