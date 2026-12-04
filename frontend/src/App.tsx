@@ -3,7 +3,7 @@ import AppShell from './components/AppShell'
 import Shell from './components/Shell'
 import { GuestOnly, RequireAuth } from './lib/auth'
 import AssumedList from './pages/AssumedList'
-import ComingSoon from './pages/ComingSoon'
+import Help from './pages/help'
 import Dashboard from './pages/Dashboard'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -12,6 +12,7 @@ import NotFound from './pages/NotFound'
 import Payments from './pages/Payments'
 import Signup from './pages/Signup'
 import Subscriptions from './pages/Subscriptions'
+import Privacy from './pages/Privacy'
 
 export default function App() {
   return (
@@ -24,7 +25,8 @@ export default function App() {
           <Route path="subscriptions/new" element={<ManualSubscription />} />
           <Route path="subscriptions/:id/edit" element={<ManualSubscription />} />
           <Route path="payments" element={<Payments />} />
-          <Route path="help" element={<ComingSoon title="Help" />} />
+          <Route path="help" element={<Help />} />
+          <Route path="privacy" element={<Privacy />} />
         </Route>
       </Route>
       <Route element={<Shell />}>

@@ -123,6 +123,14 @@ function AccountMenu() {
             {user.first_name} {user.last_name}
           </p>
         )}
+        <Link
+          to="/privacy"
+          onClick={() => setOpen(false)}
+          className="flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors hover:bg-gray-100"
+        >
+          Privacy & Security
+        </Link>
+        
         <button
           type="button"
           onClick={logout}

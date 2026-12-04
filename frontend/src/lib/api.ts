@@ -191,13 +191,12 @@ export type UpcomingPayment = {
   category: string | null
   date: string
   amount: string
-  frequency: Frequency
   label: 'actual' | 'manual'
 }
 
 /** A confirmed bank payment matched to a subscription. Manual entries never have one. */
 export type PastPayment = {
-  id: string
+  transaction_id: string
   subscription_id: string
   name: string
   category: string | null
@@ -206,9 +205,6 @@ export type PastPayment = {
 }
 
 export type CurrentUser = { first_name: string; last_name: string }
-
-// TODO(backend): /dashboard and /payments/* are planned in docs/ENDPOINTS.md but not built
-// yet. These shapes follow the Design Report (FR 5), check them once the routes exist.
 
 /** Months are `YYYY-MM`, both ends included. */
 export async function getDashboard(from: string, to: string): Promise<Dashboard> {
@@ -222,7 +218,10 @@ export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
   return (await api<Envelope<UpcomingPayment[]>>('/payments/upcoming')).data
 }
 
-/** The last 12 months. The table sorts them itself, so the server's sort options go unused. */
+/**
+ * Confirmed bank payments of the last 12 months, newest first. The table sorts and filters
+ * them itself, so the server's `month`, `sort` and `direction` options go unused.
+ */
 export async function getPastPayments(): Promise<PastPayment[]> {
   if (MOCK) return (await mocks()).getPastPayments()
   return (await api<Envelope<PastPayment[]>>('/payments/past')).data

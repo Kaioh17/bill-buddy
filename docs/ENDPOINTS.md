@@ -6,10 +6,9 @@ Focus is overall functionality: Plaid sandbox onboarding, subscription detection
 
 ## Summary
 
-About 28 endpoints for the prototype (merchant links are cut, see the bottom).
-20 are built and tested: 4 auth and health, 7 Plaid onboarding, 6 detection, 3 manual.
-8 are still open: 4 reporting, 4 notifications.
-Dropping the month payments route (see Reporting) leaves 7.
+27 endpoints for the prototype (merchant links and the month payments route are cut).
+23 are built and tested: 4 auth and health, 7 Plaid onboarding, 6 detection, 3 manual, 3 reporting.
+4 are still open, all notifications.
 
 ## Already built (4)
 
@@ -73,20 +72,23 @@ Someone else's row, a detected row and a missing row are all a 404 here.
 An edit may keep a saved date that has passed, only a changed date must be today or later.
 Not built: reminders for manual rows, they wait for the notifications group.
 
-## Reporting (4) [open]
+## Reporting (3) [done]
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/dashboard?from=&to=` | Monthly bars with a manual segment, total monthly spend, yearly projection per category, active count |
-| GET | `/payments/past` | Last 12 months, sortable |
-| GET | `/payments/upcoming` | Next 30 days, marked "estimated" |
-| GET | `/payments/month/{yyyy-mm}` | What opens when a bar is clicked |
+| GET | `/payments/past?sort=&direction=&month=` | Confirmed bank payments of the last 12 months, or of one month inside them |
+| GET | `/payments/upcoming` | Next 30 days, each row `estimated: true` |
 
-The last one could be dropped, since `/payments/past?month=` covers it.
-That brings this group to 3.
-The frontend Payments page is built against mock data and expects these shapes (`lib/api.ts`):
-upcoming rows carry `frequency` as well as `subscription_id`, `name`, `category`, `date`, `amount` and `label`, and past rows are `id`, `subscription_id`, `name`, `category`, `date`, `amount`.
-It sorts and filters past payments itself, so `/payments/past` only needs to return the last 12 months.
+All 3 are built with tests written first.
+`from` and `to` are `YYYY-MM`, both required, both included, at most 24 months.
+`sort` is `date` (default) or `amount`, `direction` is `desc` (default) or `asc`.
+LIKELY items are left out of all three.
+`GET /payments/month/{yyyy-mm}` is cut: `/payments/past?month=` covers it.
+A saved next date that has passed is rolled forward when read, the stored row does not change.
+A payment whose transaction no longer exists (removed by Plaid, or deleted with a disconnected account) is hidden.
+The frontend is the Dashboard and the Payments page.
+The Payments page fetches the last 12 months once and sorts and filters them in the browser, so it does not send `sort`, `direction` or `month`.
 
 ## In-app notifications, built last (4) [open]
 

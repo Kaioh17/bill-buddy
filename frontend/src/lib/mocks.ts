@@ -91,7 +91,6 @@ export function upcomingPayments(subs: MockSubscription[], today: string): Upcom
           category: s.category,
           date,
           amount: s.amount,
-          frequency: s.frequency,
           label: s.label,
         })
     }
@@ -108,7 +107,7 @@ export function pastPayments(subs: MockSubscription[], today: string): PastPayme
     for (let n = -1, date = nthPayment(s.next, s.frequency, n); date >= start; date = nthPayment(s.next, s.frequency, --n)) {
       const amount = date < today && pastAmount(s, monthIndex(today) - monthIndex(date))
       if (amount)
-        out.push({ id: `${s.id} ${date}`, subscription_id: s.id, name: s.name, category: s.category, date, amount })
+        out.push({ transaction_id: `${s.id}:${date}`, subscription_id: s.id, name: s.name, category: s.category, date, amount })
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))

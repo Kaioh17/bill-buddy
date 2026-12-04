@@ -38,6 +38,7 @@ from app.core.plaid import get_plaid  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models.catalog_entries import CatalogEntry  # noqa: E402
 from app.models.linked_accounts import LinkedAccount, LinkStatus  # noqa: E402
+from app.models.matched_payments import MatchedPayment  # noqa: E402
 from app.models.subscriptions import (  # noqa: E402
     Frequency,
     Subscription,
@@ -302,6 +303,31 @@ def make_sub(sessions):
             return sub
 
     return make
+
+
+@pytest.fixture
+def add_payment(sessions, add_txn):
+    """`await add_payment(account, sub, day, "15.99")`: a bank transaction and the
+    matched payment that ties it to `sub`."""
+
+    async def add(account, sub, day, amount="15.99") -> str:
+        tid = f"{sub.id}-{day}-{amount}"
+        await add_txn(account, tid, date=day, amount=Decimal(amount))
+        async with sessions() as s:
+            s.add(
+                MatchedPayment(
+                    subscription_id=sub.id,
+                    user_id=sub.user_id,
+                    transaction_id=tid,
+                    date=day,
+                    amount=Decimal(amount),
+                    merchant_name=sub.name,
+                )
+            )
+            await s.commit()
+        return tid
+
+    return add
 
 
 @pytest.fixture

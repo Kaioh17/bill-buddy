@@ -50,8 +50,9 @@ export default function UpcomingPayments({ today }: { today: string }) {
                     <span className="block truncate text-sm">{p.name}</span>
                     {/* The label never truncates, a long category does. */}
                     <span className="mt-0.5 flex gap-1 text-[0.6875rem] text-gray-500">
-                      <span className="truncate">{p.category ?? 'Uncategorized'}</span>
-                      {p.label === 'manual' && <span className="shrink-0">· Manual</span>}
+                      {/* Manual entries have no category, so "Manual" stands alone. */}
+                      {(p.category || p.label !== 'manual') && <span className="truncate">{p.category ?? 'Uncategorized'}</span>}
+                      {p.label === 'manual' && <span className="shrink-0">{p.category && '· '}Manual</span>}
                     </span>
                   </span>
                   <span className="min-w-16">

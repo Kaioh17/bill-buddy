@@ -82,7 +82,7 @@ export default function PastTable({ payments, today, month, onMonthChange, error
           <tbody aria-busy={!rows}>
             {rows ? (
               rows.map((p) => (
-                <tr key={p.id} className="border-t border-gray-100">
+                <tr key={p.transaction_id} className="border-t border-gray-100">
                   <td className={`${cell} text-sm whitespace-nowrap`}>
                     {formatDay(p.date)}
                     <span className="mt-0.5 block text-[0.6875rem] text-gray-500">{year.format(parseDay(p.date))}</span>

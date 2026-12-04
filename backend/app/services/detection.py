@@ -130,7 +130,7 @@ async def detect_subscriptions(
             sub.category = entry.category if entry else _plaid_category(last)
             sub.amount = last.amount
             sub.last_payment_date = last.date
-            sub.next_expected_date = _next_date(last.date, frequency)
+            sub.next_expected_date = add_interval(last.date, frequency)
 
             await db.flush()  # a new subscription needs its id for the payments
             for c in series:
@@ -229,10 +229,12 @@ def _plaid_category(t: Transaction) -> str | None:
     return t.pfc_primary.replace("_", " ").capitalize() if t.pfc_primary else None
 
 
-def _next_date(last: date, frequency: Frequency) -> date:
+def add_interval(start: date, frequency: Frequency, count: int = 1) -> date:
+    """`count` billing periods after `start`. Month ends clamp: 31 Jan plus one month
+    is 28 Feb, plus two is 31 Mar."""
     if frequency == Frequency.WEEKLY:
-        return last + timedelta(days=7)
-    months = 12 if frequency == Frequency.YEARLY else 1
-    year, month = divmod(last.month - 1 + months, 12)
-    year, month = last.year + year, month + 1
-    return date(year, month, min(last.day, calendar.monthrange(year, month)[1]))
+        return start + timedelta(weeks=count)
+    months = count * (12 if frequency == Frequency.YEARLY else 1)
+    year, month = divmod(start.month - 1 + months, 12)
+    year, month = start.year + year, month + 1
+    return date(year, month, min(start.day, calendar.monthrange(year, month)[1]))

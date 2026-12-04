@@ -1,6 +1,5 @@
 import type { UpcomingPayment } from '../../lib/api'
 import { formatDay, money, relativeDay, sumMoney } from '../../lib/format'
-import { FREQUENCY_NAME } from '../../lib/subscriptions'
 import { LoadError } from '../dashboard/Section'
 import { ButtonLink } from '../ui'
 import { WINDOW_DAYS } from './Summary'
@@ -58,7 +57,7 @@ export default function UpcomingTable({ payments, today, error, onRetry }: Props
                   <SubscriptionCell
                     name={p.name}
                     category={p.category}
-                    detail={`${p.category ?? 'Uncategorized'} · ${FREQUENCY_NAME[p.frequency]}`}
+                    detail={p.category ?? 'Uncategorized'}
                     manual={p.label === 'manual'}
                   />
                 </td>

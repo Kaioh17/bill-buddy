@@ -54,7 +54,8 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [x] Only eligible charges: money out, not pending, not an excluded category
   - Excluded Plaid categories: `TRANSFER_IN`, `TRANSFER_OUT`, `INCOME`, `BANK_FEES`.
 - [x] Save matched payments on detection, no duplicates (FR 4c)
-  - A payment whose transaction Plaid later removes is kept, there is no FK on purpose. Past payments (reporting) should decide whether to hide those.
+  - A payment whose transaction Plaid later removes is kept, there is no FK on purpose.
+    Reporting hides it from past payments and the chart.
 - [x] Confirm and dismiss LIKELY items, use `dismissed_subscriptions` so they are not suggested again
   - A confirmed item is never demoted back to LIKELY by a later detection run.
 - [x] Assumed list: save catalog selection, ignore unknown IDs (FR 2b, TC-07)
@@ -85,17 +86,19 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
   - Reminders are not scheduled or cancelled yet, they wait for the reminders group (the delete cascades to `reminders` in the database).
 - [x] Sync never touches manual rows
   - Detection only reads and writes `DETECTED` rows, covered by a test with a same-named, long-overdue manual row.
-- [ ] Manual rows carry a "manual" label through to tables and totals
-  - The label is done on `GET /subscriptions`, the create and update responses, and the Subscriptions page.
-  - The payment tables and the totals wait for the reporting group.
+- [x] Manual rows carry a "manual" label through to tables and totals
+  - The label is on `GET /subscriptions`, the create and update responses, upcoming payments, and the manual segment of the dashboard chart.
+  - Past payments never list manual rows, they have no bank payment.
 
 ### Reporting (FR 5)
-- [ ] Past payments: last 12 months, confirmed only, sort by date or amount (TC-13)
-- [ ] Upcoming payments: next 30 days, day 30 included and day 31 not, marked "estimated" (TC-14)
-- [ ] Dashboard: monthly bar chart data for a chosen period with manual as its own segment, total monthly spend, projected yearly spend per category, active count (TC-15 for the empty case)
-- [ ] `monthlyCost`: weekly x 52 / 12, monthly as is, yearly / 12
-- [ ] Sum totals in SQL with an index on user and date, money as Decimal (TC-21)
-- [ ] LIKELY items excluded from all counts and totals until confirmed
+- [x] Past payments: last 12 months, confirmed only, sort by date or amount (TC-13)
+- [x] Upcoming payments: next 30 days, day 30 included and day 31 not, marked "estimated" (TC-14)
+- [x] Dashboard: monthly bar chart data for a chosen period with manual as its own segment, total monthly spend, projected yearly spend per category, active count (TC-15 for the empty case)
+- [x] `monthlyCost`: weekly x 52 / 12, monthly as is, yearly / 12
+- [x] Sum totals in SQL with an index on user and date, money as Decimal (TC-21)
+  - Bank payments are summed in SQL per month. The projections add the user's active subscriptions in Python.
+  - The 3 second load with about 1,000 transactions is not measured yet (see Quality).
+- [x] LIKELY items excluded from all counts and totals until confirmed
 
 ### Reminders and notifications (NFR 7)
 - [ ] Create or update reminders when a subscription is saved or its date changes, cancel on delete
@@ -114,7 +117,7 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [ ] Background worker and queue for syncs and the yearly job
 - [ ] Daily DB backups with point-in-time recovery, restore tested before launch (infra)
 - [ ] Pytest for every TC that can be automated, Plaid sandbox only, mocked Plaid for load tests
-  - Plaid onboarding, detection, reconciliation and manual subscriptions are covered (327 tests, FakePlaid, in-memory SQLite). Reporting and reminders are open.
+  - Plaid onboarding, detection, reconciliation, manual subscriptions and reporting are covered (359 tests, FakePlaid, in-memory SQLite). Reminders are open.
 
 ## Frontend
 
@@ -147,7 +150,7 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [x] Dashboard: total monthly spend, active count, upcoming payments, interactive bar chart with period picker, click a bar to list that month, projected yearly spend per category, empty state with $0.00 (TC-15)
   - `pages/Dashboard.tsx`, `components/dashboard/`: month picker, total with change vs. last month, active count, next 3 upcoming payments marked estimated, bar chart with 3 / 6 / 12 month picker and manual as a hatched segment, projected yearly spend per category, empty state, loading and error states.
   - Clicking a past month's bar shows "See October bank payments", which opens Payments > Past for that month. The bar includes manual entries, the list does not (they have no bank record).
-  - Built and tested on mock data only: `GET /dashboard`, `GET /payments/upcoming` and a route returning the signed-in user's name do not exist. Without that route the avatar shows a person icon instead of initials.
+  - No route returns the signed-in user's name yet, so the avatar shows a person icon instead of initials.
 - [x] Subscriptions page: list with labels, warnings, similar-subscription flags, confirm or dismiss LIKELY items, add and edit entry points
   - `pages/Subscriptions.tsx`. "Add subscription" opens the form, and each manual row has an "Edit" link.
   - Bank rows say "From your bank" where Edit sits, since only manual entries can be edited (FR 4a). The list ends with a monthly total.
@@ -163,8 +166,7 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 - [x] Payments page: Upcoming (30 days, "estimated") and Past tabs, sortable by date and amount (TC-13, TC-14)
   - `pages/Payments.tsx`, `components/payments/`, sorting in `lib/payments.ts`: next 3 total, next payment due, the 30-day window, then the two tabs.
   - Upcoming lists manual entries with the Manual label. Past lists confirmed bank payments only, as the Design Report's `getPastPayments` says.
-  - Past sorts in the browser by date or amount, both directions, and filters by month. The tab and month are in the URL (`/payments?tab=past&month=2026-10`).
-  - Built and tested on mock data only: `GET /payments/upcoming` and `GET /payments/past` do not exist yet.
+  - Past sorts in the browser by date or amount, both directions, and filters by month. The tab and month are in the URL (`/payments?tab=past&month=2026-10`). The API also accepts `sort`, `direction` and `month`, the page does not use them.
 - [ ] Notification preferences: lead times, multiple reminders
 
 ### Quality
@@ -183,7 +185,9 @@ That is intentional (24 for yearly detection, 12 stored), but the Analysis wordi
 - Notification channel is never named.
 - Manual subscriptions: the Design Report says the next date must be "from today on", which blocks editing an old entry after its date passes.
   The code lets an edit keep the saved date and checks only a changed one.
-  Nothing says what a manual row's next date does after it passes (roll forward, or stay).
-  Decide this with the upcoming payments and the dashboard.
+  The stored date stays, and upcoming payments roll it forward when read, as the Design Report pseudocode does.
+  The Subscriptions page still shows the stored date, so it can show a past "Expected" date for a manual row.
+- Design Report `getDashboard` adds today's manual entries to every month of the chart, including months before they were added.
+  The code follows it, so past manual segments are not a record of what was paid.
 - FR 2c in the Design Report says "same category", but the pseudocode groups by `serviceType` ("Music streaming", not "Entertainment").
   The code follows the pseudocode, and the catalog gives each entry both fields.

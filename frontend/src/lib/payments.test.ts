@@ -9,7 +9,7 @@ const rows: PastPayment[] = [
   ['C', '2026-07-21', '50.00'],
   ['D', '2026-08-09', '12.50'],
   ['E', '2026-10-01', '30.00'],
-].map(([name, date, amount]) => ({ id: name, subscription_id: name, name, category: null, date, amount }))
+].map(([name, date, amount]) => ({ transaction_id: name, subscription_id: name, name, category: null, date, amount }))
 
 const names = (r: PastPayment[]) => r.map((p) => p.name).join('')
 
@@ -26,9 +26,9 @@ describe('past payments table', () => {
 
   it('breaks ties by the newest date, then the name, in both directions', () => {
     const tied = [
-      { ...rows[0], id: 'x', name: 'Old', date: '2026-01-01' },
-      { ...rows[0], id: 'y', name: 'New', date: '2026-02-01' },
-      { ...rows[0], id: 'z', name: 'Also new', date: '2026-02-01' },
+      { ...rows[0], transaction_id: 'x', name: 'Old', date: '2026-01-01' },
+      { ...rows[0], transaction_id: 'y', name: 'New', date: '2026-02-01' },
+      { ...rows[0], transaction_id: 'z', name: 'Also new', date: '2026-02-01' },
     ]
     expect(sortPayments(tied, { key: 'amount', dir: 'asc' }).map((p) => p.name)).toEqual(['Also new', 'New', 'Old'])
     expect(sortPayments(tied, { key: 'amount', dir: 'desc' }).map((p) => p.name)).toEqual(['Also new', 'New', 'Old'])
