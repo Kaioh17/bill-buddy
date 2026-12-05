@@ -39,7 +39,7 @@ export default function PastTable({ payments, today, month, onMonthChange, error
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <p className="text-xs text-gray-500">Bank payments matched to your subscriptions. Manual entries have no bank record, so they are not listed.</p>
         <Select compact label="Show month" value={month ?? ''} onChange={(e) => onMonthChange(e.target.value || undefined)}>
           <option value="">All of the last {HISTORY_MONTHS} months</option>

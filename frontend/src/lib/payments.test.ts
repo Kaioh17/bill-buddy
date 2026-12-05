@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PastPayment } from './api'
-import { inMonth, parseMonth, sortPayments } from './payments'
+import { dueWithin, inMonth, parseMonth, parseWindow, sortPayments } from './payments'
 
 // The Test Plan's TC-13 data.
 const rows: PastPayment[] = [
@@ -53,5 +53,22 @@ describe('past payments table', () => {
     [null, undefined],
   ])('reads the month %s from the URL', (value, month) => {
     expect(parseMonth(value)).toBe(month)
+  })
+})
+
+describe('upcoming window', () => {
+  it('keeps the last day and drops the one after', () => {
+    const due = ['2027-01-04', '2027-01-05'].map((date) => ({ subscription_id: date, name: 'x', category: null, date, amount: '1', label: 'manual' as const }))
+    expect(dueWithin(due, '2026-12-05', 30).map((p) => p.date)).toEqual(['2027-01-04'])
+    expect(dueWithin(due, '2026-12-05', 90)).toHaveLength(2)
+  })
+
+  it.each([
+    ['90', 90],
+    ['365', 365],
+    ['45', 30],
+    [null, 30],
+  ])('reads the window %s from the URL', (value, days) => {
+    expect(parseWindow(value).days).toBe(days)
   })
 })

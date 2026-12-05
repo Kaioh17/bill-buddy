@@ -20,7 +20,7 @@ from app.services.detection import add_interval
 from app.services.importer import twelve_months_ago
 from app.services.subscriptions import active_recurring
 
-UPCOMING_WINDOW = timedelta(days=30)
+UPCOMING_DAYS = 30  # the default window (FR 5a ii)
 
 
 def confirmed_payments(user_id: uuid.UUID, *columns) -> Select:
@@ -71,13 +71,13 @@ async def past_payments(
 
 
 async def upcoming_payments(
-    db: AsyncSession, user_id: uuid.UUID
+    db: AsyncSession, user_id: uuid.UUID, days: int = UPCOMING_DAYS
 ) -> list[UpcomingPaymentOut]:
-    """Every expected payment from today to day 30, inclusive, soonest first. A saved
-    date that has passed is rolled forward here, the stored row is not changed."""
+    """Every expected payment from today to day `days`, inclusive, soonest first. A
+    saved date that has passed is rolled forward here, the stored row is not changed."""
     # ponytail: today is the UTC date, there is no per-user time zone yet.
     today = clock.now().date()
-    end = today + UPCOMING_WINDOW
+    end = today + timedelta(days=days)
     out = []
     for s in await active_recurring(db, user_id):
         # Always counted from the saved date, so a 31st does not drift to the 28th.

@@ -147,7 +147,7 @@ FR = functional requirement, NFR = non-functional requirement, TC = test case.
 ### Screens
 - [x] Register and login
 - [x] Nav bar with Dashboard, Subscriptions, Payments, reachable from every page
-  - `components/AppShell.tsx`, with an account menu and Log out. On phones the nav moves to its own row.
+  - `components/AppShell.tsx`, with an account menu and Log out. On phones the nav is a floating bottom bar with a "+" button that opens the add subscription form.
   - Help is still a "coming soon" page.
 - [ ] Link bank account: Plaid Link, cancel message with retry (TC-01, TC-04)
   - Not built. In `npm run dev` only, the empty Subscriptions page has a button that links Plaid's sandbox bank and syncs once.

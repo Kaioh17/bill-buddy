@@ -1,6 +1,7 @@
 import {
   CalendarDotsIcon,
   CaretDownIcon,
+  PlusIcon,
   QuestionIcon,
   RepeatIcon,
   SquaresFourIcon,
@@ -20,8 +21,9 @@ const NAV: [to: string, label: string, icon: Icon][] = [
   ['/payments', 'Payments', CalendarDotsIcon],
 ]
 
+// Phones: icon over label in the bottom bar. md and up: text link with icon in the header.
 const navLink =
-  'inline-flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap text-gray-500 transition-colors hover:text-gray-900 sm:px-4 md:min-h-10 aria-[current=page]:bg-secondary-50 aria-[current=page]:font-semibold aria-[current=page]:text-secondary-700'
+  'inline-flex min-h-13 flex-auto flex-col items-center justify-center gap-1 rounded-xl px-1 text-[0.6875rem] font-medium whitespace-nowrap text-gray-500 transition-colors hover:text-gray-900 md:min-h-10 md:flex-none md:flex-row md:gap-2 md:rounded-lg md:px-4 md:text-sm aria-[current=page]:bg-secondary-50 aria-[current=page]:font-semibold aria-[current=page]:text-secondary-700'
 
 /** Frame for signed-in pages: top bar with the main nav, then the page. */
 export default function AppShell() {
@@ -37,14 +39,24 @@ export default function AppShell() {
             <span className="text-xl tracking-tight lg:text-[1.375rem]">Bill Buddy</span>
           </Link>
 
-          {/* Own row under the logo on phones. */}
-          <nav aria-label="Main" className="order-last -mx-2.5 flex w-full gap-1 pb-2 sm:mx-0 md:order-none md:w-auto md:pb-0">
+          {/* Floating bottom bar on phones, inline in the header from md. */}
+          <nav
+            aria-label="Main"
+            className="fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md items-center gap-1 rounded-2xl border border-gray-200 bg-primary p-1.5 shadow-float md:static md:mx-0 md:max-w-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+          >
             {NAV.map(([to, label, NavIcon]) => (
               <NavLink key={to} to={to} className={navLink}>
-                <NavIcon size={18} aria-hidden className="max-[379px]:hidden" />
+                <NavIcon aria-hidden className="size-5 md:size-4.5" />
                 {label}
               </NavLink>
             ))}
+            <Link
+              to="/subscriptions/new"
+              aria-label="Add subscription"
+              className="grid size-13 shrink-0 place-items-center rounded-xl bg-linear-to-br from-secondary-600 to-secondary-700 text-primary shadow-float md:hidden"
+            >
+              <PlusIcon size={24} weight="bold" aria-hidden />
+            </Link>
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
@@ -60,7 +72,7 @@ export default function AppShell() {
         </div>
       </header>
 
-      <main id="main" className="flex flex-1 flex-col">
+      <main id="main" className="flex flex-1 flex-col max-md:pb-20">
         <Outlet />
       </main>
     </div>

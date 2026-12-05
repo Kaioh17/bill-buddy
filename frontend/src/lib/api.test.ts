@@ -6,6 +6,7 @@ import {
   getSubscriptions,
   linkSandboxBank,
   login,
+  needsSetup,
   saveAssumed,
   session,
   tokenExpiry,
@@ -120,15 +121,36 @@ describe('subscription calls', () => {
     expect(JSON.parse(init.body)).toEqual({ catalog_entry_ids: ['x'] })
   })
 
-  it('syncs the sandbox bank once after linking it', async () => {
+  it('keeps syncing the sandbox bank until a subscription is detected', async () => {
+    vi.useFakeTimers()
+    const subs = (...labels: string[]) => reply(200, { data: labels.map((label) => ({ label })) })
     fetchMock
       .mockResolvedValueOnce(reply(201, { data: { id: 'acct-1' } }))
       .mockResolvedValueOnce(reply(200, { data: {} }))
-    await linkSandboxBank()
-    expect(fetchMock.mock.calls.map(([url]) => url.replace(/^.*(?=\/(plaid|accounts))/, ''))).toEqual([
+      .mockResolvedValueOnce(subs('manual'))
+      .mockResolvedValueOnce(reply(200, { data: {} }))
+      .mockResolvedValueOnce(subs('manual', 'actual'))
+    const done = linkSandboxBank()
+    await vi.runAllTimersAsync()
+    await done
+    vi.useRealTimers()
+    expect(fetchMock.mock.calls.map(([url]) => url.replace(/^.*(?=\/(plaid|accounts|subscriptions))/, ''))).toEqual([
       '/plaid/sandbox-link',
       '/accounts/acct-1/sync',
+      '/subscriptions',
+      '/accounts/acct-1/sync',
+      '/subscriptions',
     ])
+  })
+
+  it.each([
+    ['a new user', [], [], true],
+    ['a bank that never synced', [{ last_sync_at: null }], [], true],
+    ['a synced bank', [{ last_sync_at: '2026-01-01' }], [], false],
+    ['a manual subscription only', [], [{ label: 'manual' }], false],
+  ])('knows whether setup is needed: %s', async (_, accounts, subs, expected) => {
+    fetchMock.mockImplementation(async (url: string) => reply(200, { data: url.endsWith('/accounts') ? accounts : subs }))
+    expect(await needsSetup()).toBe(expected)
   })
 })
 

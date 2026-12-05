@@ -80,7 +80,7 @@ Not built: reminders for manual rows, they wait for the notifications group.
 |---|---|---|
 | GET | `/dashboard?from=&to=` | Monthly bars with a manual segment, total monthly spend, yearly projection per category, active count |
 | GET | `/payments/past?sort=&direction=&month=` | Confirmed bank payments of the last 12 months, or of one month inside them |
-| GET | `/payments/upcoming` | Next 30 days, each row `estimated: true` |
+| GET | `/payments/upcoming` | Next 30 days, or `?days=` 1 to 365, each row `estimated: true` |
 
 All 3 are built with tests written first.
 `from` and `to` are `YYYY-MM`, both required, both included, at most 24 months.

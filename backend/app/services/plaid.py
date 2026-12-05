@@ -70,9 +70,22 @@ async def exchange(
 async def sandbox_link(
     db: AsyncSession, plaid: PlaidClient, user_id: uuid.UUID
 ) -> LinkedAccount:
-    """Dev shortcut: link Plaid's sandbox bank without the Link UI."""
+    """Dev shortcut: link Plaid's sandbox bank without the Link UI.
+    Asking again returns the same account: two copies of the test bank double every
+    charge, and then detection finds no series at all."""
     if get_settings().plaid_env != "sandbox":
         raise NotFoundError()
+    existing = await db.scalar(
+        select(LinkedAccount)
+        .where(
+            LinkedAccount.user_id == user_id,
+            LinkedAccount.institution_name == SANDBOX_INSTITUTION_NAME,
+            LinkedAccount.status == LinkStatus.ACTIVE,
+        )
+        .limit(1)
+    )
+    if existing:
+        return existing
     try:
         public_token = await plaid.sandbox_public_token()
     except PlaidError:

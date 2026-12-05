@@ -1,14 +1,15 @@
 import { CalendarDotsIcon, PlusIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { LoadError } from '../components/dashboard/Section'
+import { LoadError, Skeleton } from '../components/dashboard/Section'
 import SpendingChart from '../components/dashboard/SpendingChart'
 import { ActiveSubscriptions, MonthlySpend } from '../components/dashboard/StatCards'
 import UpcomingPayments from '../components/dashboard/UpcomingPayments'
+import Welcome from '../components/dashboard/Welcome'
 import YearlySpend from '../components/dashboard/YearlySpend'
 import PageHeader from '../components/PageHeader'
 import Select from '../components/Select'
 import { ButtonLink, Card } from '../components/ui'
-import { getDashboard } from '../lib/api'
+import { getDashboard, needsSetup } from '../lib/api'
 import { addMonths, formatMonth, toDay, toMonth } from '../lib/format'
 import { percentChange, toMonthSpend } from '../lib/spending'
 import { useApi } from '../lib/useApi'
@@ -21,7 +22,22 @@ function loadDashboard() {
   return getDashboard(addMonths(current, 1 - HISTORY_MONTHS), current)
 }
 
+/** A new user gets a prompt to connect a bank, not a page of zeros. */
 export default function Dashboard() {
+  const setup = useApi(needsSetup)
+  if (setup.data) return <Welcome onLinked={setup.retry} />
+  // Wait for the answer, so zeros never flash first. If the check fails, the overview
+  // still loads and reports its own errors.
+  if (setup.data === undefined && !setup.error)
+    return (
+      <div className="page" role="status" aria-label="Loading your dashboard">
+        <Skeleton className="h-64" />
+      </div>
+    )
+  return <Overview />
+}
+
+function Overview() {
   const { data, error, retry } = useApi(loadDashboard)
   const [today] = useState(() => toDay(new Date()))
   const currentMonth = today.slice(0, 7)

@@ -1,5 +1,6 @@
 /** Payments page logic, kept out of the components so it can be tested. */
-import type { PastPayment } from './api'
+import type { PastPayment, UpcomingPayment } from './api'
+import { addDays } from './format'
 
 export type SortKey = 'date' | 'amount'
 export type Direction = 'asc' | 'desc'
@@ -27,3 +28,23 @@ export const inMonth = (rows: PastPayment[], month?: string) => (month ? rows.fi
 
 /** A `YYYY-MM` value from the URL, or undefined when it is missing or malformed. */
 export const parseMonth = (value: string | null) => (value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined)
+
+/** How far ahead the schedule can look. The first is the default, the last is all that gets loaded. */
+export const WINDOWS = [
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: '12 months' },
+] as const
+
+export type Window = (typeof WINDOWS)[number]
+
+export const MAX_WINDOW = WINDOWS[WINDOWS.length - 1]
+
+/** The window named by the URL, or the default when it is missing or unknown. */
+export const parseWindow = (value: string | null): Window => WINDOWS.find((w) => String(w.days) === value) ?? WINDOWS[0]
+
+/** Payments due from today to the window's last day, which counts. */
+export const dueWithin = (rows: UpcomingPayment[], today: string, days: number) => {
+  const end = addDays(today, days)
+  return rows.filter((p) => p.date <= end)
+}

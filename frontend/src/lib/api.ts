@@ -212,10 +212,10 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
   return (await api<Envelope<Dashboard>>(`/dashboard?from=${from}&to=${to}`)).data
 }
 
-/** The next 30 days, soonest first. */
-export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
-  if (MOCK) return (await mocks()).getUpcomingPayments()
-  return (await api<Envelope<UpcomingPayment[]>>('/payments/upcoming')).data
+/** The next `days` days (at most 365), soonest first. */
+export async function getUpcomingPayments(days = 30): Promise<UpcomingPayment[]> {
+  if (MOCK) return (await mocks()).getUpcomingPayments(days)
+  return (await api<Envelope<UpcomingPayment[]>>(`/payments/upcoming?days=${days}`)).data
 }
 
 /**
@@ -230,6 +230,18 @@ export async function getPastPayments(): Promise<PastPayment[]> {
 /** TODO(backend): no route returns the signed-in user's name yet, so this is null for now. */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   return MOCK ? (await mocks()).currentUser : null
+}
+
+/** Banks still connected. `last_sync_at` is null until the first import succeeds. */
+export async function getAccounts(): Promise<{ id: string; last_sync_at: string | null }[]> {
+  if (MOCK) return (await mocks()).getAccounts()
+  return (await api<Envelope<{ id: string; last_sync_at: string | null }[]>>('/accounts')).data
+}
+
+/** True for a user with nothing to total yet: no synced bank and no subscription of any kind. */
+export async function needsSetup(): Promise<boolean> {
+  const [accounts, subscriptions] = await Promise.all([getAccounts(), getSubscriptions()])
+  return !subscriptions.length && !accounts.some((a) => a.last_sync_at)
 }
 
 // ---- subscriptions, the assumed list and reconciliation ----
@@ -316,11 +328,18 @@ export async function getReconciliation(): Promise<Reconciliation> {
 
 /**
  * Dev only: links Plaid's test bank with no Link UI, the backend refuses outside the sandbox.
- * Plaid's sandbox sends only the last month on the first pull and the rest on the second,
- * so this syncs once more. Without it nothing recurs yet and detection finds nothing.
+ * Plaid prepares the history in batches in the background and nothing tells a local backend
+ * when it is done (no webhook). Its "history complete" status arrives before the last batch,
+ * so keep syncing until something is actually detected.
  */
 export async function linkSandboxBank(): Promise<void> {
   if (MOCK) return (await mocks()).linkSandboxBank()
   const { data } = await api<Envelope<{ id: string }>>('/plaid/sandbox-link', { method: 'POST' })
-  await api(`/accounts/${data.id}/sync`, { method: 'POST' })
+  // ponytail: fixed 2s poll, about a minute in all. The history usually takes about 15s.
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await api(`/accounts/${data.id}/sync`, { method: 'POST' })
+    if ((await getSubscriptions()).some((s) => s.label !== 'manual')) return
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
+  throw new ApiError(0, 'nothing_detected', 'The bank is linked but no recurring payments have shown up yet. Try again.')
 }

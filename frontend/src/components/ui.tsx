@@ -10,12 +10,15 @@ import { Link } from 'react-router'
 
 // ---- Button ----
 
-type Variant = 'solid' | 'soft' | 'danger'
+type Variant = 'solid' | 'soft' | 'danger' | 'inverse' | 'outline'
 
 const look: Record<Variant, string> = {
   solid: 'bg-secondary-600 text-white hover:bg-secondary-700',
   soft: 'border border-gray-200 bg-primary text-gray-900 hover:bg-gray-100',
   danger: 'border border-red-200 bg-primary text-red-700 hover:bg-red-50',
+  // For dark panels.
+  inverse: 'bg-primary text-gray-900 hover:bg-gray-100',
+  outline: 'border border-white/30 text-white hover:bg-white/10',
 }
 
 function buttonClass(variant: Variant, className = '') {

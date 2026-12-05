@@ -28,5 +28,9 @@ async def past(
 
 
 @router.get("/upcoming")
-async def upcoming(user_id: UserId, db: DB) -> ApiResponse[list[UpcomingPaymentOut]]:
-    return list_response(await service.upcoming_payments(db, user_id))
+async def upcoming(
+    user_id: UserId,
+    db: DB,
+    days: Annotated[int, Query(ge=1, le=365)] = service.UPCOMING_DAYS,
+) -> ApiResponse[list[UpcomingPaymentOut]]:
+    return list_response(await service.upcoming_payments(db, user_id, days))

@@ -1,4 +1,5 @@
 @import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/newsreader/wght.css';
 @import 'tailwindcss';
 
 /*
@@ -10,6 +11,7 @@
  */
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Newsreader Variable', Georgia, serif;
 
   --color-primary: #ffffff;
   --color-secondary-50: #edf6f3;
@@ -48,6 +50,12 @@
   html {
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* Keeps focused controls from scrolling under the phone bottom bar. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: 6rem;
+    }
   }
   body {
     @apply bg-gray-50 font-sans text-gray-900 antialiased;

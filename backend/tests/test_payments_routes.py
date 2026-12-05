@@ -173,6 +173,17 @@ async def test_upcoming_includes_day_30_and_not_day_31(
     }
 
 
+async def test_upcoming_window_can_be_widened(api, auth, frozen_now, make_sub, user_id):
+    await make_sub(user_id, next_expected_date=date(2026, 12, 1))
+
+    rows = await get(api, auth, "/payments/upcoming?days=90")
+
+    assert [r["date"] for r in rows] == ["2026-12-01", "2027-01-01", "2027-02-01"]
+    for bad in (0, 366):
+        r = await api.get(f"/payments/upcoming?days={bad}", headers=auth)
+        assert r.status_code == 422
+
+
 async def test_upcoming_repeats_weekly_and_sorts_by_date(
     api, auth, frozen_now, make_sub, user_id
 ):

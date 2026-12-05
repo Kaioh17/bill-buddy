@@ -120,6 +120,15 @@ async def test_sandbox_link_links_a_sandbox_bank(
     assert len(await all_rows(LinkedAccount)) == 1
 
 
+async def test_sandbox_link_twice_reuses_the_account(
+    api, auth, fake_plaid, frozen_now, all_rows
+):
+    first = await api.post("/plaid/sandbox-link", headers=auth)
+    second = await api.post("/plaid/sandbox-link", headers=auth)
+    assert second.json()["data"]["id"] == first.json()["data"]["id"]
+    assert len(await all_rows(LinkedAccount)) == 1
+
+
 async def test_sandbox_link_is_a_404_outside_the_sandbox(
     api, auth, fake_plaid, production_env
 ):

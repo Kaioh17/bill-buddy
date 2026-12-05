@@ -79,8 +79,8 @@ function nthPayment(first: string, frequency: MockSubscription['frequency'], n: 
 }
 
 /** Same rule as the Design Report's getUpcomingPayments: day 30 is in, day 31 is not. */
-export function upcomingPayments(subs: MockSubscription[], today: string): UpcomingPayment[] {
-  const end = addDays(today, 30)
+export function upcomingPayments(subs: MockSubscription[], today: string, days = 30): UpcomingPayment[] {
+  const end = addDays(today, days)
   const out: UpcomingPayment[] = []
   for (const s of subs) {
     for (let n = 0, date = s.next; date <= end; date = nthPayment(s.next, s.frequency, ++n)) {
@@ -163,7 +163,7 @@ export async function getDashboard(from: string, to: string): Promise<Dashboard>
 }
 
 /** Follows the Subscriptions list, so a manual entry added or edited there shows up here too. */
-export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
+export async function getUpcomingPayments(days = 30): Promise<UpcomingPayment[]> {
   const { subs, today } = await load()
   const active = liveSubscriptions(subs, today)
     .filter((s) => s.label !== 'likely')
@@ -176,7 +176,7 @@ export async function getUpcomingPayments(): Promise<UpcomingPayment[]> {
       next: s.next_expected_date,
       label: s.label === 'manual' ? ('manual' as const) : ('actual' as const),
     }))
-  return upcomingPayments(active, today)
+  return upcomingPayments(active, today, days)
 }
 
 export async function getPastPayments(): Promise<PastPayment[]> {
@@ -201,6 +201,11 @@ const resolved = new Set<string>() // likely items already confirmed or dismisse
 const added: Subscription[] = [] // manual entries added in this session
 const edited = new Map<string, Partial<Subscription>>() // manual entries changed in this session
 let assumed = new Set(['Netflix', 'Spotify', 'Hulu'])
+
+export async function getAccounts() {
+  const { subs, today } = await load()
+  return subs.length ? [{ id: 'mock-bank', last_sync_at: today }] : []
+}
 
 export async function getSubscriptions(): Promise<Subscription[]> {
   const { subs, today } = await load()

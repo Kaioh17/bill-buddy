@@ -3,32 +3,39 @@ import { useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import PageHeader from '../components/PageHeader'
 import PastTable from '../components/payments/PastTable'
-import Summary, { WINDOW_DAYS } from '../components/payments/Summary'
+import Summary from '../components/payments/Summary'
 import UpcomingTable from '../components/payments/UpcomingTable'
 import { getPastPayments, getUpcomingPayments } from '../lib/api'
 import { toDay } from '../lib/format'
-import { parseMonth } from '../lib/payments'
+import { dueWithin, MAX_WINDOW, parseMonth, parseWindow, WINDOWS, type Window } from '../lib/payments'
 import { useApi } from '../lib/useApi'
 
+// The furthest window is loaded once and narrowed here, so switching is instant.
+const loadUpcoming = () => getUpcomingPayments(MAX_WINDOW.days)
+
 const TABS = [
-  { id: 'upcoming', label: 'Upcoming', more: ` (${WINDOW_DAYS} days)`, Icon: CalendarCheckIcon },
+  { id: 'upcoming', label: 'Upcoming', more: ' payments', Icon: CalendarCheckIcon },
   { id: 'past', label: 'Past', more: ' payments', Icon: ClockCounterClockwiseIcon },
 ] as const
 
 type Tab = (typeof TABS)[number]['id']
 
 export default function Payments() {
-  const upcoming = useApi(getUpcomingPayments)
+  const upcoming = useApi(loadUpcoming)
   const past = useApi(getPastPayments)
   const [today] = useState(() => toDay(new Date()))
 
-  // The tab and month live in the URL, so the dashboard can link to one month's payments.
+  // The tab, month and window live in the URL, so the dashboard can link to one month's payments.
   const [params, setParams] = useSearchParams()
   const tab: Tab = params.get('tab') === 'past' ? 'past' : 'upcoming'
   const month = parseMonth(params.get('month'))
 
-  function show(next: Tab, nextMonth = next === 'past' ? month : undefined) {
+  const ahead = parseWindow(params.get('days'))
+  const due = upcoming.data && dueWithin(upcoming.data, today, ahead.days)
+
+  function show(next: Tab, nextMonth = next === 'past' ? month : undefined, nextAhead: Window = ahead) {
     const p = new URLSearchParams()
+    if (nextAhead !== WINDOWS[0]) p.set('days', String(nextAhead.days))
     if (next === 'past') p.set('tab', 'past')
     if (nextMonth) p.set('month', nextMonth)
     setParams(p, { replace: true })
@@ -51,7 +58,7 @@ export default function Payments() {
       <PageHeader title="Payment Schedule" lede="Track upcoming and past payments across all your subscriptions." />
 
       <div className="mt-7">
-        <Summary payments={upcoming.data} today={today} error={upcoming.error} onRetry={upcoming.retry} />
+        <Summary payments={upcoming.data} ahead={ahead} today={today} error={upcoming.error} onRetry={upcoming.retry} />
       </div>
 
       <section aria-label="Payment tables" className="mt-6 overflow-hidden rounded-xl border border-gray-200 bg-primary">
@@ -85,7 +92,14 @@ export default function Payments() {
 
         <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={0} className="border-t border-gray-200">
           {tab === 'upcoming' ? (
-            <UpcomingTable payments={upcoming.data} today={today} error={upcoming.error} onRetry={upcoming.retry} />
+            <UpcomingTable
+              payments={due}
+              today={today}
+              ahead={ahead}
+              onWindowChange={(w) => show('upcoming', undefined, w)}
+              error={upcoming.error}
+              onRetry={upcoming.retry}
+            />
           ) : (
             <PastTable
               payments={past.data}

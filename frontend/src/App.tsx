@@ -29,9 +29,11 @@ export default function App() {
           <Route path="privacy" element={<Privacy />} />
         </Route>
       </Route>
+      <Route element={<GuestOnly />}>
+        <Route index element={<Landing />} />
+      </Route>
       <Route element={<Shell />}>
         <Route element={<GuestOnly />}>
-          <Route index element={<Landing />} />
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Signup />} />
         </Route>
